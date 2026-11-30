@@ -31,6 +31,7 @@ import { children, freeVars, printTerm, rename, substitute } from './print';
 import type { InferenceResult, InferredFact } from './results';
 import { Prover, declPremise, dedupe, premiseOf, type Atom, type Premise, type PremiseSource } from './infer/prove';
 import { reduceByFunctions } from './infer/functions';
+import { proveDeep, type GoalEnv } from './infer/goalProof';
 import { lex } from './lexer';
 import { parseTerm } from './parser';
 import { simplify, type Law, type LawEnv } from './infer/rewrite';
@@ -1232,8 +1233,10 @@ export function proveGoal(spec: SpecDoc, an: Analysis, schemaId: string, goal: T
     const byKey = new Map<string, Supported>();
     for (const k of known) if (!byKey.has(key(k.term))) byKey.set(key(k.term), k);
     const premises: Premise[] = [];
+    let deepEnv: GoalEnv | null = null;
     for (const c of conjuncts(goal)) {
-      const p = proveConjunct(ctx, c, byKey, prover);
+      // the direct rules first; else the general proof (goalProof.ts)
+      const p = proveConjunct(ctx, c, byKey, prover) ?? proveDeep(c, (deepEnv ??= { facts: known, decls: ctx.decls, givenSets: ctx.given, laws: lawEnv(ctx) }));
       if (!p) return null;
       premises.push(...p);
     }
@@ -1294,16 +1297,17 @@ function proveConjunct(ctx: Ctx, c: Term, byKey: Map<string, Supported>, prover:
   if (c.kind === 'rel' && c.op === '=' && key(c.left) === key(c.right)) return [];
   const v = view(c);
   if (v?.k === 'mem') {
-    const proof = prover.mem(v.x, v.s);
-    if (proof) return proof;
-    // (x ↦ y) ∈ f from y = f(x): the application is defined, and f(x) is the image of x
+    // (x ↦ y) ∈ f from y = f(x) alone: a line with f(x) only holds where f(x) is defined
+    // (x ∈ dom f), as everywhere in the tutorial (an undefined application never
+    // satisfies a predicate), and then f(x) is the image of x
     const pp = pairParts(v.x);
     if (pp && v.s.kind === 'name') {
       const app: Term = { kind: 'apply', fn: v.s, arg: pp[0], span: SPAN };
       const eq = byKey.get(key(mk.rel('=', pp[1], app)));
-      const dom = eq && proveConjunct(ctx, mk.rel('∈', pp[0], mk.unop('dom', v.s)), byKey, prover);
-      if (eq && dom) return [...eq.premises, ...dom];
+      if (eq) return eq.premises;
     }
+    const proof = prover.mem(v.x, v.s);
+    if (proof) return proof;
     return null;
   }
   if (v?.k === 'notmem') return prover.notMem(v.x, v.s);

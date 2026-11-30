@@ -92,7 +92,11 @@ export interface TemplateGoals {
  * Unknown ids follow alphabetically.
  */
 const ORDER = [
+  'bike-rental',
+  'cloakroom',
+  'hotel',
   'bank-account',
+  'course-enrolment',
   'medication',
   'air-traffic-control',
   'railway-interlocking',

@@ -1,0 +1,388 @@
+{
+  "id": "course-enrolment",
+  "title": "Course Registration",
+  "short": "Course Registration",
+  "icon": "graduation-cap",
+  "description": "Matriculated students register for a course with a limited number of places.",
+  "card": [
+    "Students register for a seminar that has a limited number of places.",
+    "Only students matriculated at the university can register.",
+    "Once all places are taken, nobody else can register.",
+    "The course office can ask how many places are still free."
+  ],
+  "typesPrompt": "The course deals with students.",
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "Only students matriculated at the university can be registered for the course."
+    },
+    {
+      "id": "R2",
+      "text": "The course has a positive number of places, and never more students registered than places."
+    },
+    {
+      "id": "R3",
+      "text": "Initially, no students are registered for the course."
+    },
+    {
+      "id": "R4",
+      "text": "The course office can ask how many places are still free."
+    },
+    {
+      "id": "R5",
+      "text": "A matriculated student who isn't registered yet can register if a place is free."
+    }
+  ],
+  "givenSets": [
+    {
+      "name": "STUDENT",
+      "values": [
+        "Amira",
+        "Ben",
+        "Carla",
+        "Dmitri",
+        "Eva",
+        "Farid",
+        "Gloria",
+        "Henrik"
+      ],
+      "infinite": true
+    }
+  ],
+  "typeOptions": [
+    {
+      "name": "COURSE",
+      "values": [
+        "SE",
+        "Algorithms",
+        "Databases",
+        "Logic",
+        "Networks",
+        "Statistics"
+      ],
+      "infinite": true
+    },
+    {
+      "name": "LECTURER",
+      "values": [
+        "Weber",
+        "Okafor",
+        "Lindqvist",
+        "Moreau",
+        "Tanaka",
+        "Rossi"
+      ],
+      "infinite": true
+    },
+    {
+      "name": "DATE",
+      "values": [
+        "2.Feb",
+        "17.Apr",
+        "8.Jun",
+        "23.Jul",
+        "5.Sep",
+        "11.Nov",
+        "29.Jan",
+        "14.Mar"
+      ],
+      "infinite": true
+    }
+  ],
+  "goals": {
+    "types": [
+      {
+        "text": "A type for students",
+        "check": {
+          "given": "STUDENT"
+        },
+        "hint": "Students need a given set of their own. Click +STUDENT, or type a name between the brackets."
+      }
+    ],
+    "state": [
+      {
+        "text": "Which students are matriculated and which are registered for the course",
+        "check": {
+          "var": [
+            "matriculated",
+            "registered"
+          ]
+        },
+        "hint": "Both are just sets of students: `ℙ STUDENT`."
+      },
+      {
+        "text": "How many places the course has",
+        "check": {
+          "var": "capacity"
+        },
+        "hint": "The number of places is a number. A course with no places makes no sense, so use `ℕ₁`."
+      },
+      {
+        "text": "Only matriculated students are registered",
+        "check": {
+          "holds": "registered ⊆ matriculated"
+        },
+        "hint": "Every student registered for the course must also be matriculated: a subset (`⊆`)."
+      },
+      {
+        "text": "Never more students than places",
+        "check": {
+          "holds": "#registered ≤ capacity"
+        },
+        "hint": "`#` counts the elements of a set. The number of registered students must be at most the number of places."
+      }
+    ],
+    "init": [
+      {
+        "text": "Nobody is registered at the start",
+        "check": {
+          "holds": "registered = ∅"
+        },
+        "hint": "At the start, the set of registered students is empty (`∅`). The matriculated students and the number of places can be anything."
+      }
+    ],
+    "ops": {
+      "PlacesLeft": [
+        {
+          "text": "Output a number",
+          "check": {
+            "var": "free!"
+          },
+          "hint": "Outputs end in `!`. The number of free places is never negative, so it's in `ℕ`."
+        },
+        {
+          "text": "Output the number of free places",
+          "check": {
+            "holds": "free! = capacity - #registered"
+          },
+          "hint": "The free places are the places minus the registered students. `#` counts the students in a set."
+        },
+        {
+          "text": "Don't change anything",
+          "check": {
+            "holds": "matriculated′ = matriculated ∧ registered′ = registered ∧ capacity′ = capacity"
+          },
+          "hint": "Looking something up changes nothing, and `Ξ` says exactly that. Import the state with `Ξ` instead of `Δ`."
+        }
+      ],
+      "Register": [
+        {
+          "text": "Take a student as input",
+          "check": {
+            "var": "s?"
+          },
+          "hint": "Inputs end in `?`. The student is the only input."
+        },
+        {
+          "text": "Only matriculated students",
+          "check": {
+            "holds": "s? ∈ matriculated"
+          },
+          "hint": "A precondition: the student is one of the matriculated students (`∈`)."
+        },
+        {
+          "text": "Only students who aren't registered yet",
+          "check": {
+            "holds": "s? ∉ registered"
+          },
+          "hint": "A precondition: the student must not be registered for the course already (`∉`)."
+        },
+        {
+          "text": "Only if a place is free",
+          "check": {
+            "holds": "#registered < capacity"
+          },
+          "hint": "A precondition: fewer students are registered than the course has places. `#` counts the students in a set."
+        },
+        {
+          "text": "Register the student",
+          "check": {
+            "holds": "registered′ = registered ∪ {s?}"
+          },
+          "hint": "Say what the registered students are afterwards (`′`) in terms of before: the old ones plus the new student (`∪`)."
+        },
+        {
+          "text": "Leave matriculations and the places unchanged",
+          "check": {
+            "holds": "matriculated′ = matriculated ∧ capacity′ = capacity"
+          },
+          "hint": "Import the state with `Δ`. Whatever you don't mention stays as it is, so only write about the registered students."
+        }
+      ]
+    }
+  },
+  "state": {
+    "invariantPrompt": "Never more students registered than the course has places.",
+    "name": "Course",
+    "prompt": "The matriculated students, the students registered for the course, and the number of places. Never more students than places.",
+    "declarations": [
+      {
+        "text": "matriculated : ℙ STUDENT",
+        "requirements": [
+          "R1"
+        ]
+      },
+      {
+        "text": "registered : ℙ STUDENT",
+        "requirements": [
+          "R1"
+        ]
+      },
+      {
+        "text": "capacity : ℕ₁",
+        "requirements": [
+          "R2"
+        ]
+      }
+    ],
+    "predicates": [
+      {
+        "text": "registered ⊆ matriculated",
+        "requirements": [
+          "R1"
+        ]
+      },
+      {
+        "text": "#registered ≤ capacity",
+        "requirements": [
+          "R2"
+        ],
+        "hidden": true
+      }
+    ]
+  },
+  "init": {
+    "name": "InitCourse",
+    "prompt": "At the start, nobody is registered.",
+    "declarations": [
+      {
+        "text": "Course",
+        "requirements": []
+      }
+    ],
+    "predicates": [
+      {
+        "text": "registered = ∅",
+        "requirements": [
+          "R3"
+        ]
+      }
+    ]
+  },
+  "operations": [
+    {
+      "name": "PlacesLeft",
+      "kind": "query",
+      "prompt": "Say how many places are still free.",
+      "declarations": [
+        {
+          "text": "ΞCourse",
+          "requirements": []
+        },
+        {
+          "text": "free! : ℕ",
+          "requirements": [
+            "R4"
+          ]
+        }
+      ],
+      "predicates": [
+        {
+          "text": "free! = capacity - #registered",
+          "requirements": [
+            "R4"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "name": "Register",
+      "kind": "update",
+      "prompt": "Register a matriculated student, but only while places are free.",
+      "declarations": [
+        {
+          "text": "ΔCourse",
+          "requirements": []
+        },
+        {
+          "text": "s? : STUDENT",
+          "requirements": [
+            "R5"
+          ]
+        }
+      ],
+      "predicates": [
+        {
+          "text": "s? ∈ matriculated",
+          "requirements": [
+            "R5"
+          ]
+        },
+        {
+          "text": "s? ∉ registered",
+          "requirements": [
+            "R5"
+          ]
+        },
+        {
+          "text": "#registered < capacity",
+          "requirements": [
+            "R2",
+            "R5"
+          ],
+          "hidden": true
+        },
+        {
+          "text": "registered′ = registered ∪ {s?}",
+          "requirements": [
+            "R5"
+          ],
+          "hidden": true
+        },
+        {
+          "text": "matriculated′ = matriculated",
+          "requirements": []
+        },
+        {
+          "text": "capacity′ = capacity",
+          "requirements": []
+        }
+      ]
+    }
+  ],
+  "extraOperations": [
+    {
+      "name": "Drop",
+      "kind": "update",
+      "declarations": [
+        {
+          "text": "ΔCourse",
+          "requirements": []
+        },
+        {
+          "text": "s? : STUDENT",
+          "requirements": []
+        }
+      ],
+      "predicates": [
+        {
+          "text": "s? ∈ registered",
+          "requirements": []
+        },
+        {
+          "text": "registered′ = registered ∖ {s?}",
+          "requirements": []
+        },
+        {
+          "text": "matriculated′ = matriculated",
+          "requirements": []
+        },
+        {
+          "text": "capacity′ = capacity",
+          "requirements": []
+        }
+      ]
+    }
+  ]
+}

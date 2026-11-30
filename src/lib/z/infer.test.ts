@@ -1,5 +1,5 @@
 // Tests for the inference engine. The full listing of facts and redundancy marks for
-// the Library and the six templates is printed; to see it run
+// the Library and the templates is printed; to see it run
 //   npx vitest run src/lib/z/infer --reporter=verbose
 
 import { describe, expect, it } from 'vitest';
@@ -519,8 +519,8 @@ function templateSpec(t: Template, withHidden = true): SpecDoc {
 describe('templates', () => {
   const entries = Object.entries(TEMPLATES);
 
-  it('there are six templates', () => {
-    expect(entries.length).toBe(6);
+  it('there are ten templates', () => {
+    expect(entries.length).toBe(10);
   });
 
   for (const [path, t] of entries) {
@@ -558,14 +558,14 @@ describe('templates', () => {
     });
   }
 
-  it('is fast (all six templates < 30 ms)', () => {
+  it('is fast (all templates < 50 ms)', () => {
     const specs = entries.map(([, t]) => templateSpec(t));
     const ans = specs.map(analyseSpec);
     specs.forEach((s, i) => infer(s, ans[i])); // warm up
     const t0 = performance.now();
     specs.forEach((s, i) => infer(s, ans[i]));
     const ms = performance.now() - t0;
-    console.log(`infer on six templates: ${ms.toFixed(1)} ms`);
+    console.log(`infer on all templates: ${ms.toFixed(1)} ms`);
     expect(ms).toBeLessThan(100); // generous for slow CI machines; typically a few ms
   });
 });

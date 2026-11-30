@@ -144,10 +144,12 @@
   {#if !g.achieved}
     {#if ev?.kind === 'counterexample'}
       <p>
-        {g.auto === 'states'
-          ? "Not yet. The requirements allow this state, but your spec doesn't:"
-          : g.auto === 'runs'
-            ? 'Not yet. It should run in this case, but your spec blocks it:'
+        {g.auto === 'runs'
+          ? 'Not yet. It should run in this case, but your spec blocks it:'
+          : ev.excluded
+            ? g.auto === 'states'
+              ? "Not yet. The requirements allow this state, but your spec doesn't:"
+              : "Not yet. The requirements allow this, but your declaration doesn't:"
             : 'Not yet. Your spec allows this case:'}
       </p>
       <div class="vars">

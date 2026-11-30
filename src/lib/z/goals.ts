@@ -89,8 +89,12 @@ export type GoalEvidence =
   | { kind: 'proof'; derivation: Derivation }
   /** No proof, but no counterexample either: it held in all examples tried. */
   | { kind: 'examples' }
-  /** A valid example of the step in which the goal is false (the variables it mentions). */
-  | { kind: 'counterexample'; vars: ShownVar[] };
+  /**
+   * A valid example of the step in which the goal is false (the variables it mentions).
+   * `excluded`: the other way round, a case the requirements allow but the student's spec
+   * rules out (a value its declaration can't hold, or a state its invariant forbids).
+   */
+  | { kind: 'counterexample'; vars: ShownVar[]; excluded?: true };
 
 export interface GoalStatus {
   text: string;
@@ -356,8 +360,8 @@ function sameAsByName(b: ExampleBinding, spec: SpecDoc, an: Analysis): boolean {
   return Object.entries(b.vars).every(([x, v]) => !(v.ref in fixed) || (x === v.ref && !v.inverse));
 }
 
-/** Whether a reference declaration holds for the student's (converted) values. */
-type DeclVerdict = { ok: true } | { ok: false; evidence?: GoalEvidence };
+/** Whether a reference declaration holds for the student's (converted) values (`proved`: from the spec, not just in the examples). */
+type DeclVerdict = { ok: true; proved?: true } | { ok: false; evidence?: GoalEvidence };
 
 /**
  * For each matched reference state variable whose declaration the student's encoding
@@ -377,6 +381,8 @@ function declVerdicts(spec: SpecDoc, an: Analysis, step: Step, sm: Map<string, M
     if (!step.samples.length) out.set(r, { ok: false });
     else if (bad) out.set(r, { ok: false, evidence: counterexample(fails(bad), stu ?? m.decl, names) });
     else if (!stu) out.set(r, { ok: true });
+    // the student's lines guarantee it (e.g. the invariant makes an inverse relation a function)
+    else if (proveGoal(spec, an, schemaIdOf(an, step), stu)) out.set(r, { ok: true, proved: true });
     else open.push({ r, ref: m.decl, stu });
   }
   const found = refuteTerms(spec, step, open, names, ctx, false, an);
@@ -439,7 +445,7 @@ function judge(spec: SpecDoc, an: Analysis, step: Step, sampled: boolean[], name
       const vs = [...admitted, ...reliedOn(vars.map(baseOf).filter((b) => !checkedElsewhere.has(b)))];
       const broken = vs.find((v) => !v.ok);
       if (out[i].achieved && broken) out[i] = { text: g.text, achieved: false, ...(!broken.ok && broken.evidence ? { evidence: broken.evidence } : {}) };
-      else if (out[i].achieved && vs.length) out[i] = { text: g.text, achieved: true, via: step.kind === 'state' ? 'stated' : 'inferred', evidence: { kind: 'examples' } };
+      else if (out[i].achieved && vs.length && !vs.every((v) => v.ok && v.proved)) out[i] = { text: g.text, achieved: true, via: step.kind === 'state' ? 'stated' : 'inferred', evidence: { kind: 'examples' } };
       return;
     }
     if (!step.samples.length) return;
@@ -601,7 +607,8 @@ function provenOnReference(rs: RefSide, schemaId: string, t: Term): Premises | n
   let r = refProofCache.get(key);
   if (r === undefined) {
     const p = proveGoal(rs.reference, rs.ref, schemaId, t);
-    r = p && p.derivation.kind === 'facts' ? p.derivation.premises : null;
+    // a chain (a value derived from the invariant) cites the reasons of its steps
+    r = !p ? null : p.derivation.kind === 'facts' ? p.derivation.premises : p.derivation.steps.map((st) => ({ text: st.expr, reason: st.reason }));
     refProofCache.set(key, r);
     if (refProofCache.size > 512) refProofCache.delete(refProofCache.keys().next().value!);
   }
@@ -651,13 +658,15 @@ function admitVerdicts1(reference: SpecDoc, ref: Analysis, an: Analysis, sm: Map
     const refVar = ref.byId.state?.vars.find((v) => v.name === r);
     if (!stu || !refVar || admitsByForm(stu, refVar, m, givenMap)) continue;
     const t = translate({ kind: 'rel', op: '∈', left: nameTerm(m.stu), right: stu.declared, span: stu.declared.span }, rs.toRef, rs.givens);
-    if (t) checks.push({ r, m, t });
+    // the reference's state guarantees it (its function, read the other way round, is one by its invariant)
+    if (t && provenOnReference(rs, ref.byId.state!.id, t)) out.set(r, { ok: true, proved: true });
+    else if (t) checks.push({ r, m, t });
   }
   const found = refuteOnReference(rs, 'state', checks.map((c) => c.t), [], ctx);
   checks.forEach((c, i) => {
     const smp = found.get(i);
     const small = smp && shrink(smp, ref.byId.state, (env) => truthIn(c.t, env, smp.u) === false);
-    out.set(c.r, small ? { ok: false, evidence: { kind: 'counterexample', vars: shownFromReference(small, [[c.r, c.m]]) } } : { ok: true });
+    out.set(c.r, small ? { ok: false, evidence: { kind: 'counterexample', vars: shownFromReference(small, [[c.r, c.m]]), excluded: true } } : { ok: true });
   });
   return out;
 }
@@ -707,7 +716,7 @@ function allowsStates1(rs: RefSide, an: Analysis, sm: Map<string, Match>, stateS
   if (first) {
     const [i, smp] = first;
     const small = shrink(smp, rs.ref.byId.state, (env) => truthIn(preds[i], env, smp.u) === false);
-    return { text: ALLOWS_STATES, achieved: false, evidence: { kind: 'counterexample', vars: shownFromReference(small, [...sm]) } };
+    return { text: ALLOWS_STATES, achieved: false, evidence: { kind: 'counterexample', vars: shownFromReference(small, [...sm]), excluded: true } };
   }
   // every line follows from the requirements' invariant: proven
   if (!preds.length) return { text: ALLOWS_STATES, achieved: true, via: 'stated', ...(lines.length ? { evidence: combined(proofs, lines) } : {}) };

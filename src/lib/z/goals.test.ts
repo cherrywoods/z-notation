@@ -61,7 +61,7 @@ function renameVariables(spec: SpecDoc): SpecDoc {
 
 describe('goals of the templates', () => {
   it('has goals for every template', () => {
-    expect(TEMPLATES.length).toBe(6);
+    expect(TEMPLATES.length).toBe(10);
     expect(TEMPLATES.every((t) => Object.keys(t.goals.ops ?? {}).length > 0)).toBe(true);
   });
 
@@ -736,6 +736,7 @@ describe('what the hints promise', () => {
     ['air-traffic-control', 'ClearToLand', 'a? ∈ approaching', 'Only for approaching aircraft'],
     ['railway-interlocking', 'ClearSignal', 'protects(s?) ∉ ran at', 'Only if the block ahead is free'],
     ['access-control', 'AssignRole', 'user? ∈ users', 'Only for registered users'],
+    ['bike-rental', 'Rent', 'c? ∈ members', 'Only for members'],
   ])('%s %s: the invariant ensures the precondition once the after-state is written', (id, opName, line, text) => {
     expect(op(id, opName, line, text).achieved).toBe(true);
   });
@@ -754,5 +755,46 @@ describe('what the hints promise', () => {
     expect(r.state.at(-1)).toMatchObject({ text: 'Allows every state the requirements allow', auto: 'states' });
     expect(r['op-prescribe'].at(-1)).toMatchObject({ text: 'Runs whenever it should', auto: 'runs' });
     expect(r.state.slice(0, -1).every((g) => g.auto === undefined)).toBe(true);
+  });
+});
+
+// A var goal's example can mean two opposite things, and the card says which.
+describe('what a var goal example means', () => {
+  it('a declaration too strict for the requirements: an allowed value it rules out', () => {
+    const t = byId('medication');
+    const s = structuredClone(t.ref);
+    s.state.decls = s.state.decls.replace('allergic : PATIENT ↔ DRUG', 'allergic : PATIENT ⇸ DRUG');
+    const g = run(s, t).state.find((x) => x.text === 'Which drugs each patient is allergic to')!;
+    expect(g.achieved).toBe(false);
+    expect(g.evidence).toMatchObject({ kind: 'counterexample', excluded: true });
+    // two drugs for one patient: what a partial function can't hold
+    const v = g.evidence?.kind === 'counterexample' ? g.evidence.vars.find((x) => x.name === 'allergic') : undefined;
+    expect(v?.value.k === 'set' && v.value.elems.length).toBe(2);
+  });
+
+  it('an encoding that misses the reference declaration: a case the spec allows', () => {
+    const t = byId('bank-account');
+    const s = structuredClone(t.ref);
+    s.state.decls = s.state.decls.replace('owner : ACCOUNT ⇸ PERSON', 'owner : ACCOUNT ↔ PERSON');
+    const g = run(s, t).state.find((x) => x.text === 'Each account has only one owner')!;
+    expect(g.achieved).toBe(false);
+    expect(g.evidence?.kind).toBe('counterexample');
+    expect(g.evidence).not.toHaveProperty('excluded');
+  });
+});
+
+// `b! = balance(a?)` says `(a? ↦ b!) ∈ balance` by itself (the application is defined
+// wherever the line holds), so the output goal is stated, not inferred.
+describe('output goals written as an application', () => {
+  it.each([
+    ['bank-account', 'QueryBalance', "Output the account's balance"],
+    ['air-traffic-control', 'FindClearance', 'Output the runway it is cleared for'],
+    ['railway-interlocking', 'LocateTrain', 'Output the block the train is in'],
+    ['hotel', 'WhichRoom', "Output the guest's room"],
+    ['bike-rental', 'WhoHas', 'Output who has the bike'],
+  ])('%s %s', (id, opName, text) => {
+    const t = byId(id);
+    const opId = t.ref.operations.find((o) => o.name === opName)!.id;
+    expect(run(t.ref, t)[opId].find((g) => g.text === text)).toMatchObject({ achieved: true, via: 'stated', evidence: { kind: 'proof' } });
   });
 });

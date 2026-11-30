@@ -30,6 +30,11 @@ export interface Atom {
   term: Term;
   reason: string;
   src: PremiseSource;
+  /**
+   * What to cite when the atom is used, if not the atom itself: the ∀ invariant an
+   * instance comes from, or nothing for a local assumption of a proof (∀ x ∈ S . …).
+   */
+  premises?: Premise[];
 }
 
 export interface ProverEnv {
@@ -39,6 +44,8 @@ export interface ProverEnv {
   givenSets: ReadonlySet<string>;
   /** For the rewrite laws (e.g. which names are functions). */
   laws?: LawEnv;
+  /** A work budget shared with the caller: each search step costs one unit; none left, no proof. */
+  budget?: { left: number };
 }
 
 interface Pair {
@@ -46,7 +53,8 @@ interface Pair {
   b: Term;
   ka: string;
   kb: string;
-  p: Premise;
+  /** The premises to cite for it. */
+  p: Premise[];
 }
 
 const MAX_DEPTH = 3;
@@ -88,7 +96,7 @@ export class Prover {
     for (const atom of env.atoms) {
       const v = view(atom.term);
       if (!v) continue;
-      const p = premiseOf(atom);
+      const p = atom.premises ?? [premiseOf(atom)];
       const pair = (a: Term, b: Term): Pair => ({ a, b, ka: key(a), kb: key(b), p });
       if (v.k === 'eq') this.eqs.push(pair(v.a, v.b));
       else if (v.k === 'sub') this.subs.push(pair(v.a, v.b));
@@ -159,7 +167,7 @@ export class Prover {
    * Rewrite T with an equation (either direction), for the next search level. Never
    * from a constant (with `count = 0`, every 0 would become `count`).
    */
-  private *rewrites(T: Term): Generator<[Term, Premise]> {
+  private *rewrites(T: Term): Generator<[Term, Premise[]]> {
     for (const e of this.eqs) {
       for (const [from, kFrom, to] of [
         [e.b, e.kb, e.a],
@@ -175,12 +183,13 @@ export class Prover {
   // ── x ∈ T ────────────────────────────────────────────────────────────────────
 
   private m(x: Term, kx: string, T: Term, d: number, path: Set<string>): Proof {
+    if (this.env.budget && this.env.budget.left-- <= 0) return null;
     const kT = key(T);
     const goal = `∈${kx}|${kT}`;
     if (path.has(goal)) return null;
     path = new Set(path).add(goal);
 
-    for (const a of this.mems) if (a.ka === kx && a.kb === kT) return [a.p];
+    for (const a of this.mems) if (a.ka === kx && a.kb === kT) return a.p;
     if (T.kind === 'setDisplay' && T.elems.some((e) => key(e) === kx)) return [];
     if (this.isCarrier(T, x)) return [this.typing(x, T)]; // true by typing
     if (x.kind === 'name') {
@@ -235,12 +244,17 @@ export class Prover {
     if (d <= 0) return null;
     for (const [T2, p] of this.rewrites(T)) {
       const r = this.m(x, kx, T2, d - 1, path);
-      if (r) return [...r, p];
+      if (r) return [...r, ...p];
     }
     for (const s of this.subs) {
       if (s.kb !== kT) continue;
       const r = this.m(x, kx, s.a, d - 1, path);
-      if (r) return [...r, s.p];
+      if (r) return [...r, ...s.p];
+    }
+    // the element by an equation (v = cleared(u), cleared(u) ∈ S)
+    for (const [x2, p] of this.rewrites(x)) {
+      const r = this.m(x2, key(x2), T, d - 1, path);
+      if (r) return [...r, ...p];
     }
     return null;
   }
@@ -248,12 +262,13 @@ export class Prover {
   // ── x ∉ T ────────────────────────────────────────────────────────────────────
 
   private n(x: Term, kx: string, T: Term, d: number, path: Set<string>): Proof {
+    if (this.env.budget && this.env.budget.left-- <= 0) return null;
     const kT = key(T);
     const goal = `∉${kx}|${kT}`;
     if (path.has(goal)) return null;
     path = new Set(path).add(goal);
 
-    for (const a of this.notmems) if (a.ka === kx && a.kb === kT) return [a.p];
+    for (const a of this.notmems) if (a.ka === kx && a.kb === kT) return a.p;
     if (isEmptySet(T)) return [];
     if (T.kind === 'binop') {
       if (T.op === '∪') {
@@ -286,13 +301,53 @@ export class Prover {
     if (d <= 0) return null;
     for (const [T2, p] of this.rewrites(T)) {
       const r = this.n(x, kx, T2, d - 1, path);
-      if (r) return [...r, p];
+      if (r) return [...r, ...p];
     }
     // T ⊆ S and x ∉ S
     for (const s of this.subs) {
       if (s.ka !== kT) continue;
       const r = this.n(x, kx, s.b, d - 1, path);
-      if (r) return [...r, s.p];
+      if (r) return [...r, ...s.p];
+    }
+    // the element by an equation
+    for (const [x2, p] of this.rewrites(x)) {
+      const r = this.n(x2, key(x2), T, d - 1, path);
+      if (r) return [...r, ...p];
+    }
+    // T ∩ U = ∅ and x ∈ U
+    for (const e of this.eqs) {
+      const [I, E] = isEmptySet(e.b) ? [e.a, e.b] : [e.b, e.a];
+      if (!isEmptySet(E) || I.kind !== 'binop' || I.op !== '∩') continue;
+      for (const [A, B] of [
+        [I.left, I.right],
+        [I.right, I.left],
+      ]) {
+        if (key(A) !== kT) continue;
+        const r = this.m(x, kx, B, d - 1, path);
+        if (r) return [...r, ...e.p];
+      }
+    }
+    return null;
+  }
+
+  /** Premises showing a = b (the same term after rewriting with the equations), or null. */
+  eq(a: Term, b: Term): Premise[] | null {
+    const go = (t: Term, target: string, d: number, seen: Set<string>): Proof => {
+      const kt = key(t);
+      if (kt === target) return [];
+      if (seen.has(kt) || d <= 0) return null;
+      if (this.env.budget && this.env.budget.left-- <= 0) return null;
+      seen = new Set(seen).add(kt);
+      for (const [t2, p] of this.rewrites(t)) {
+        const r = go(t2, target, d - 1, seen);
+        if (r) return [...p, ...r];
+      }
+      return null;
+    };
+    const [ka, kb] = [key(a), key(b)];
+    for (let d = 0; d <= MAX_DEPTH; d++) {
+      const r = go(a, kb, d, new Set()) ?? go(b, ka, d, new Set());
+      if (r) return dedupe(r);
     }
     return null;
   }
@@ -300,6 +355,7 @@ export class Prover {
   // ── A ⊆ B ────────────────────────────────────────────────────────────────────
 
   private s(A: Term, B: Term, d: number, path: Set<string>): Proof {
+    if (this.env.budget && this.env.budget.left-- <= 0) return null;
     const kA = key(A);
     const kB = key(B);
     if (kA === kB) return [];
@@ -308,8 +364,8 @@ export class Prover {
     path = new Set(path).add(goal);
 
     if (isEmptySet(A)) return [];
-    for (const s of this.subs) if (s.ka === kA && s.kb === kB) return [s.p];
-    for (const e of this.eqs) if ((e.ka === kA && e.kb === kB) || (e.ka === kB && e.kb === kA)) return [e.p];
+    for (const s of this.subs) if (s.ka === kA && s.kb === kB) return s.p;
+    for (const e of this.eqs) if ((e.ka === kA && e.kb === kB) || (e.ka === kB && e.kb === kA)) return e.p;
     const dp = this.declSub(A, kB);
     if (dp) return [dp];
     if (this.isCarrier(B, A)) return [{ text: `${printTerm(A)} ⊆ ${printTerm(B)}`, reason: 'by its type', src: 'decl' }];
@@ -361,17 +417,17 @@ export class Prover {
     if (d <= 0) return null;
     for (const [A2, p] of this.rewrites(A)) {
       const r = this.s(A2, B, d - 1, path);
-      if (r) return [...r, p];
+      if (r) return [...r, ...p];
     }
     for (const [B2, p] of this.rewrites(B)) {
       const r = this.s(A, B2, d - 1, path);
-      if (r) return [...r, p];
+      if (r) return [...r, ...p];
     }
     // A ⊆ C ⊆ B
     for (const s of this.subs) {
       if (s.ka !== kA) continue;
       const r = this.s(s.b, B, d - 1, path);
-      if (r) return [s.p, ...r];
+      if (r) return [...s.p, ...r];
     }
     return null;
   }

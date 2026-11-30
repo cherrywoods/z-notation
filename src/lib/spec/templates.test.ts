@@ -32,7 +32,7 @@ const errorsOf = (spec: SpecDoc) =>
     .map((d) => `${d.section.schemaId}:${d.section.part} ${d.message}`);
 
 describe('templates', () => {
-  it('there are six', () => expect(TOPICS.length).toBe(6));
+  it('there are ten', () => expect(TOPICS.length).toBe(10));
   for (const t of TOPICS) {
     it(`${t.id}: bare start shows no errors`, () => expect(errorsOf(createSpec(t.id))).toEqual([]));
     it(`${t.id}: full spec has no errors`, () => expect(errorsOf(fullSpec(t.id))).toEqual([]));

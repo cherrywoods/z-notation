@@ -11,7 +11,7 @@ as on the slides, unicode only.
 ## Experience
 
 * **Start page**: large centred title "Z Specification Language". Below it, a ring of
-  bubbles: 6 target systems (from `templates/*.json`) + 1 "own topic" bubble with a
+  bubbles: 10 target systems (from `templates/*.json`, simplest first: Bike Rental leads) + 1 "own topic" bubble with a
   text field, all on the same circle. Bubbles grow clearly on hover. When a topic is
   selected, an arrow appears bottom-right to start. White background, black text,
   very little text.
@@ -255,7 +255,12 @@ lines). The checker is `src/lib/z/goals.ts`; it runs in a Web Worker
   patient). If another goal of the step states the missing property (e.g. "An
   aircraft is cleared for at most one runway"), only that goal fails.
 * `holds`: proof first (the inference engine, from the step's lines, the invariant and
-  the frame convention); else a counterexample (sampled examples, then a targeted
+  the frame convention; goals in another encoding, e.g. a function to sets or the inverse
+  relation, go through `infer/goalProof.ts`: comprehension membership unfolded, ∀ goals and
+  whole-set statements shown for an arbitrary element, the ∀ invariants used at the names
+  in play, case splits at the point an operation changes a function, linear arithmetic
+  on whole numbers; all steps sound, work-bounded so results are the same everywhere);
+  else a counterexample (sampled examples, then a targeted
   search); else achieved on examples (hollow mark). Searches count work, not
   milliseconds (`gen/clock.ts`), so verdicts are the same on every machine.
   "Unchanged" goals leave out reference variables the student has no counterpart for.
@@ -267,6 +272,12 @@ lines). The checker is `src/lib/z/goals.ts`; it runs in a Web Worker
 * The matching also gives an **example binding** (`exampleBinding`): renamed given sets
   get the template's value pools, and matched variables its fixed data (an inverse
   reads the table the other way round).
+
+Tests: `goals.variants.test.ts` checks correct solutions written differently
+(`src/lib/z/testing/variants.ts`) get every goal, proved; the few known exceptions are
+listed there with their reason. `goals.soundness.test.ts` evaluates every proved goal of
+the references, the variants and their one-line-removed mutants on generated examples,
+so an unsound proof rule shows up as a failure.
 
 Deliberately not checked: alternative models that change the data (a separate `stock`
 set in Blood Transfusion, total functions in Bank); declarations with state variables

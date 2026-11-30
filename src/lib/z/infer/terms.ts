@@ -42,8 +42,12 @@ const NEGATE: Partial<Record<string, string>> = { '=': '≠', '≠': '=', '∈':
  * (see the file comment). Sound: equal keys always mean logically equal terms.
  */
 export function key(t: Term): string {
-  return k(t, new Map(), 0);
+  return k(t, NO_BINDINGS, 0);
 }
+
+const NO_BINDINGS: ReadonlyMap<string, string> = new Map();
+/** Keys of terms without enclosing binders (terms are never changed once built). */
+const keyCache = new WeakMap<Term, string>();
 
 function flatten(t: Term, op: string, out: Term[] = []): Term[] {
   if ((t.kind === 'binop' || t.kind === 'logic') && t.op === op) {
@@ -56,6 +60,17 @@ function flatten(t: Term, op: string, out: Term[] = []): Term[] {
 const sortUniq = (xs: string[]) => [...new Set(xs)].sort();
 
 function k(t: Term, b: ReadonlyMap<string, string>, depth: number): string {
+  if (b.size === 0) {
+    const hit = keyCache.get(t);
+    if (hit !== undefined) return hit;
+    const v = k1(t, b, depth);
+    keyCache.set(t, v);
+    return v;
+  }
+  return k1(t, b, depth);
+}
+
+function k1(t: Term, b: ReadonlyMap<string, string>, depth: number): string {
   const r = (x: Term) => k(x, b, depth);
   switch (t.kind) {
     case 'name':

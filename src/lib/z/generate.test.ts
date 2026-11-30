@@ -791,11 +791,11 @@ describe('distance used by the search', () => {
   });
 });
 
-// ── the six templates ──────────────────────────────────────────────────────────
+// ── the templates ──────────────────────────────────────────────────────────
 
 describe('templates', () => {
-  it('has the six templates', () => {
-    expect(TEMPLATES.length).toBe(6);
+  it('has the ten templates', () => {
+    expect(TEMPLATES.length).toBe(10);
   });
 
   const variants = [
@@ -1079,7 +1079,9 @@ describe('templates', () => {
       let changed = 0;
       for (const seed of SEEDS) {
         const ex = okOp(exampleOperation(spec, an, op.id, seed, 'applicable'));
-        if (ex.after.some((v) => v.status === 'computed')) changed++;
+        // a visible change (computed, or following from an output the spec leaves open, like a room given out)
+        const before = new Map(ex.before.map((v) => [v.name, v.text]));
+        if (ex.after.some((v) => v.status !== 'unchanged' && v.text !== before.get(v.name.replace(/′$/, '')))) changed++;
       }
       expect(changed, t.id).toBeGreaterThanOrEqual(18);
     }

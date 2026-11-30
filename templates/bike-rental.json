@@ -1,0 +1,433 @@
+{
+  "id": "bike-rental",
+  "title": "Bike Rental",
+  "short": "Bike Rental",
+  "icon": "bike",
+  "description": "Members rent free bikes from a city fleet.",
+  "card": [
+    "A city bike scheme has a fleet of bikes and registered members.",
+    "Members rent free bikes from the fleet.",
+    "A bike can only be rented by one member at a time.",
+    "The scheme can look up who currently has a bike."
+  ],
+  "typesPrompt": "The scheme deals with bikes and customers.",
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "The scheme has a fleet of bikes and a set of members."
+    },
+    {
+      "id": "R2",
+      "text": "Only bikes of the fleet are rented, and only to members."
+    },
+    {
+      "id": "R3",
+      "text": "A bike is rented to at most one member at a time."
+    },
+    {
+      "id": "R4",
+      "text": "Initially, no bike is rented."
+    },
+    {
+      "id": "R5",
+      "text": "The scheme can look up who has rented a bike."
+    },
+    {
+      "id": "R6",
+      "text": "A member can rent a free bike of the fleet."
+    }
+  ],
+  "givenSets": [
+    {
+      "name": "BIKE",
+      "values": [
+        "KN101",
+        "KN102",
+        "KN103",
+        "KN104",
+        "KN105",
+        "KN106",
+        "KN107",
+        "KN108"
+      ],
+      "infinite": true
+    },
+    {
+      "name": "CUSTOMER",
+      "values": [
+        "Anna",
+        "Bilal",
+        "Chloe",
+        "Dario",
+        "Esra",
+        "Frida",
+        "Georg",
+        "Hiro"
+      ],
+      "infinite": true
+    }
+  ],
+  "typeOptions": [
+    {
+      "name": "STATION",
+      "values": [
+        "Bahnhof",
+        "Uni",
+        "Hafen",
+        "Markt",
+        "Seerhein",
+        "Petershausen"
+      ],
+      "infinite": true
+    },
+    {
+      "name": "TARIFF",
+      "values": [
+        "basic",
+        "student",
+        "premium"
+      ]
+    },
+    {
+      "name": "DATE",
+      "values": [
+        "2.Feb",
+        "17.Apr",
+        "8.Jun",
+        "23.Jul",
+        "5.Sep",
+        "11.Nov",
+        "29.Jan",
+        "14.Mar"
+      ],
+      "infinite": true
+    }
+  ],
+  "goals": {
+    "types": [
+      {
+        "text": "A type for bikes",
+        "check": {
+          "given": "BIKE"
+        },
+        "hint": "Bikes need a given set of their own. Click +BIKE, or type a name between the brackets."
+      },
+      {
+        "text": "A type for customers",
+        "check": {
+          "given": "CUSTOMER"
+        },
+        "hint": "Customers need a given set of their own. Click +CUSTOMER, or type a name between the brackets."
+      }
+    ],
+    "state": [
+      {
+        "text": "Which bikes are in the fleet and who is a member",
+        "check": {
+          "var": [
+            "bikes",
+            "members"
+          ]
+        },
+        "hint": "The fleet is a set of bikes (`ℙ BIKE`), the members a set of customers."
+      },
+      {
+        "text": "Which bike is rented by whom",
+        "check": {
+          "var": "rentedBy"
+        },
+        "hint": "A bike is rented by at most one member at a time. That's a partial function from bikes to customers (`⇸`)."
+      },
+      {
+        "text": "Only fleet bikes are rented, only to members",
+        "check": {
+          "holds": "dom rentedBy ⊆ bikes ∧ ran rentedBy ⊆ members"
+        },
+        "hint": "The rented bikes are the domain of the rental function (`dom`), the renters its range (`ran`). Each must be a subset (`⊆`) of the fleet or the members."
+      },
+      {
+        "text": "A bike is rented to at most one member",
+        "check": {
+          "holds": "∀ b ∈ dom rentedBy; c₁, c₂ ∈ ran rentedBy . (b ↦ c₁) ∈ rentedBy ∧ (b ↦ c₂) ∈ rentedBy ⇒ c₁ = c₂"
+        },
+        "hint": "With a relation (`↔`), a bike could have two renters. A function (`⇸`) can't do that."
+      }
+    ],
+    "init": [
+      {
+        "text": "No bike is rented at the start",
+        "check": {
+          "holds": "rentedBy = ∅"
+        },
+        "hint": "At the start, no bike is rented: the rental function is empty (`∅`). The fleet and the members can be anything."
+      }
+    ],
+    "ops": {
+      "WhoHas": [
+        {
+          "text": "Take a bike as input and output a customer",
+          "check": {
+            "var": [
+              "b?",
+              "c!"
+            ]
+          },
+          "hint": "Inputs end in `?`, outputs in `!`. One bike in, one customer out."
+        },
+        {
+          "text": "Only for rented bikes",
+          "check": {
+            "holds": "b? ∈ dom rentedBy"
+          },
+          "hint": "A precondition: the bike is rented, so it's in the domain of the rental function."
+        },
+        {
+          "text": "Output who has the bike",
+          "check": {
+            "holds": "(b? ↦ c!) ∈ rentedBy"
+          },
+          "hint": "The output is the rental function applied to the bike."
+        },
+        {
+          "text": "Don't change anything",
+          "check": {
+            "holds": "bikes′ = bikes ∧ members′ = members ∧ rentedBy′ = rentedBy"
+          },
+          "hint": "Looking something up changes nothing, and `Ξ` says exactly that. Import the state with `Ξ` instead of `Δ`."
+        }
+      ],
+      "Rent": [
+        {
+          "text": "Take a bike and a customer as inputs",
+          "check": {
+            "var": [
+              "b?",
+              "c?"
+            ]
+          },
+          "hint": "One input for the bike and one for the customer. Inputs end in `?`."
+        },
+        {
+          "text": "Only a free bike of the fleet",
+          "check": {
+            "holds": "b? ∈ bikes ∧ b? ∉ dom rentedBy"
+          },
+          "hint": "Preconditions: the bike is in the fleet (`∈`), and it isn't rented already, so it's not in the domain of the rental function."
+        },
+        {
+          "text": "Only for members",
+          "check": {
+            "holds": "c? ∈ members"
+          },
+          "hint": "A precondition: the customer must be one of the members (`∈`). Once your after-state records the rental, the invariant already makes sure of this."
+        },
+        {
+          "text": "Record the rental",
+          "check": {
+            "holds": "rentedBy′ = rentedBy ∪ {b? ↦ c?}"
+          },
+          "hint": "Say what the rental function is afterwards (`′`) in terms of before: the old pairs plus the new one (`∪`, `↦`)."
+        },
+        {
+          "text": "Leave the fleet and the members unchanged",
+          "check": {
+            "holds": "bikes′ = bikes ∧ members′ = members"
+          },
+          "hint": "Import the state with `Δ`. Whatever you don't mention stays as it is, so only write about the rentals."
+        }
+      ]
+    }
+  },
+  "state": {
+    "invariantPrompt": "Only bikes of the fleet are rented, and only to members.",
+    "name": "Rental",
+    "prompt": "The fleet, the members, and who has rented which bike.",
+    "declarations": [
+      {
+        "text": "bikes : ℙ BIKE",
+        "requirements": [
+          "R1"
+        ]
+      },
+      {
+        "text": "members : ℙ CUSTOMER",
+        "requirements": [
+          "R1"
+        ]
+      },
+      {
+        "text": "rentedBy : BIKE ⇸ CUSTOMER",
+        "requirements": [
+          "R3"
+        ]
+      }
+    ],
+    "predicates": [
+      {
+        "text": "dom rentedBy ⊆ bikes",
+        "requirements": [
+          "R2"
+        ]
+      },
+      {
+        "text": "ran rentedBy ⊆ members",
+        "requirements": [
+          "R2"
+        ],
+        "hidden": true
+      }
+    ]
+  },
+  "init": {
+    "name": "InitRental",
+    "prompt": "At the start, no bike is rented.",
+    "declarations": [
+      {
+        "text": "Rental",
+        "requirements": []
+      }
+    ],
+    "predicates": [
+      {
+        "text": "rentedBy = ∅",
+        "requirements": [
+          "R4"
+        ]
+      }
+    ]
+  },
+  "operations": [
+    {
+      "name": "WhoHas",
+      "kind": "query",
+      "prompt": "Find out who has rented a bike.",
+      "declarations": [
+        {
+          "text": "ΞRental",
+          "requirements": []
+        },
+        {
+          "text": "b? : BIKE",
+          "requirements": [
+            "R5"
+          ]
+        },
+        {
+          "text": "c! : CUSTOMER",
+          "requirements": [
+            "R5"
+          ]
+        }
+      ],
+      "predicates": [
+        {
+          "text": "b? ∈ dom rentedBy",
+          "requirements": [
+            "R5"
+          ]
+        },
+        {
+          "text": "c! = rentedBy(b?)",
+          "requirements": [
+            "R5"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "name": "Rent",
+      "kind": "update",
+      "prompt": "Rent a free bike to a member.",
+      "declarations": [
+        {
+          "text": "ΔRental",
+          "requirements": []
+        },
+        {
+          "text": "b? : BIKE",
+          "requirements": [
+            "R6"
+          ]
+        },
+        {
+          "text": "c? : CUSTOMER",
+          "requirements": [
+            "R6"
+          ]
+        }
+      ],
+      "predicates": [
+        {
+          "text": "b? ∈ bikes",
+          "requirements": [
+            "R6"
+          ]
+        },
+        {
+          "text": "b? ∉ dom rentedBy",
+          "requirements": [
+            "R3",
+            "R6"
+          ],
+          "hidden": true
+        },
+        {
+          "text": "c? ∈ members",
+          "requirements": [
+            "R6"
+          ]
+        },
+        {
+          "text": "rentedBy′ = rentedBy ∪ {b? ↦ c?}",
+          "requirements": [
+            "R6"
+          ],
+          "hidden": true
+        },
+        {
+          "text": "bikes′ = bikes",
+          "requirements": []
+        },
+        {
+          "text": "members′ = members",
+          "requirements": []
+        }
+      ]
+    }
+  ],
+  "extraOperations": [
+    {
+      "name": "Return",
+      "kind": "update",
+      "declarations": [
+        {
+          "text": "ΔRental",
+          "requirements": []
+        },
+        {
+          "text": "b? : BIKE",
+          "requirements": []
+        }
+      ],
+      "predicates": [
+        {
+          "text": "b? ∈ dom rentedBy",
+          "requirements": []
+        },
+        {
+          "text": "rentedBy′ = rentedBy ∖ {b? ↦ rentedBy(b?)}",
+          "requirements": []
+        },
+        {
+          "text": "bikes′ = bikes",
+          "requirements": []
+        },
+        {
+          "text": "members′ = members",
+          "requirements": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,413 @@
+{
+  "id": "hotel",
+  "title": "Hotel Check-in",
+  "short": "Hotel Check-in",
+  "icon": "hotel",
+  "description": "Guests check in to a hotel and get a room of their own.",
+  "card": [
+    "Guests check in at the reception of a small hotel.",
+    "Each guest who is staying has one room.",
+    "Two guests never share a room, so only free rooms are given out.",
+    "The reception can look up a guest's room."
+  ],
+  "typesPrompt": "The hotel deals with guests and rooms.",
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "Each guest who is staying at the hotel has exactly one room."
+    },
+    {
+      "id": "R2",
+      "text": "No two guests have the same room."
+    },
+    {
+      "id": "R3",
+      "text": "Initially, nobody is staying at the hotel."
+    },
+    {
+      "id": "R4",
+      "text": "The reception can look up the room of a guest who is staying."
+    },
+    {
+      "id": "R5",
+      "text": "A guest who isn't staying yet can check in and is given a free room."
+    }
+  ],
+  "givenSets": [
+    {
+      "name": "GUEST",
+      "values": [
+        "Alice",
+        "Bruno",
+        "Clara",
+        "Deniz",
+        "Elif",
+        "Felix",
+        "Greta",
+        "Hamid"
+      ],
+      "infinite": true
+    },
+    {
+      "name": "ROOM",
+      "values": [
+        "R101",
+        "R102",
+        "R103",
+        "R201",
+        "R202",
+        "R203",
+        "R301",
+        "R302"
+      ],
+      "infinite": true
+    }
+  ],
+  "typeOptions": [
+    {
+      "name": "STAFF",
+      "values": [
+        "Ines",
+        "Jakob",
+        "Kemal",
+        "Luisa",
+        "Marek",
+        "Nele"
+      ],
+      "infinite": true
+    },
+    {
+      "name": "FLOOR",
+      "values": [
+        "ground",
+        "first",
+        "second",
+        "third"
+      ]
+    },
+    {
+      "name": "DATE",
+      "values": [
+        "2.Feb",
+        "17.Apr",
+        "8.Jun",
+        "23.Jul",
+        "5.Sep",
+        "11.Nov",
+        "29.Jan",
+        "14.Mar"
+      ],
+      "infinite": true
+    }
+  ],
+  "goals": {
+    "types": [
+      {
+        "text": "A type for guests",
+        "check": {
+          "given": "GUEST"
+        },
+        "hint": "Guests need a given set of their own. Click +GUEST, or type a name between the brackets."
+      },
+      {
+        "text": "A type for rooms",
+        "check": {
+          "given": "ROOM"
+        },
+        "hint": "Rooms need a given set of their own. Click +ROOM, or type a name between the brackets."
+      }
+    ],
+    "state": [
+      {
+        "text": "Which guests are staying",
+        "check": {
+          "var": "guests"
+        },
+        "hint": "The guests who are staying are just a set: `ℙ GUEST`."
+      },
+      {
+        "text": "Which room each guest has",
+        "check": {
+          "var": "room"
+        },
+        "hint": "Each guest who is staying has one room. That's a partial function from guests to rooms (`⇸`)."
+      },
+      {
+        "text": "Exactly the guests who are staying have a room",
+        "check": {
+          "holds": "guests = dom room"
+        },
+        "hint": "The guests with a room are the domain of the room function (`dom`). They must be the same set as the guests who are staying."
+      },
+      {
+        "text": "A guest has only one room",
+        "check": {
+          "holds": "∀ g ∈ dom room; r₁, r₂ ∈ ran room . (g ↦ r₁) ∈ room ∧ (g ↦ r₂) ∈ room ⇒ r₁ = r₂"
+        },
+        "hint": "With a relation (`↔`), a guest could have two rooms. A function (`⇸`) can't do that."
+      },
+      {
+        "text": "Never two guests in one room",
+        "check": {
+          "holds": "∀ g₁, g₂ ∈ dom room; r ∈ ran room . (g₁ ↦ r) ∈ room ∧ (g₂ ↦ r) ∈ room ⇒ g₁ = g₂"
+        },
+        "hint": "A function can still give two guests the same room. Use `∀` over two guests: if their rooms are the same, they are the same guest."
+      }
+    ],
+    "init": [
+      {
+        "text": "Nobody is staying at the start",
+        "check": {
+          "holds": "guests = ∅"
+        },
+        "hint": "At the start, the set of guests who are staying is empty (`∅`)."
+      },
+      {
+        "text": "No rooms given out at the start",
+        "check": {
+          "holds": "room = ∅"
+        },
+        "hint": "You can say so directly. Or let the invariant do it: only guests who are staying have a room, and there are none yet."
+      }
+    ],
+    "ops": {
+      "WhichRoom": [
+        {
+          "text": "Take a guest as input and output a room",
+          "check": {
+            "var": [
+              "g?",
+              "r!"
+            ]
+          },
+          "hint": "Inputs end in `?`, outputs in `!`. One guest in, one room out."
+        },
+        {
+          "text": "Only for guests who are staying",
+          "check": {
+            "holds": "g? ∈ guests"
+          },
+          "hint": "A precondition: the guest is one of the guests who are staying (`∈`)."
+        },
+        {
+          "text": "Output the guest's room",
+          "check": {
+            "holds": "(g? ↦ r!) ∈ room"
+          },
+          "hint": "The output is the room function applied to the guest."
+        },
+        {
+          "text": "Don't change anything",
+          "check": {
+            "holds": "guests′ = guests ∧ room′ = room"
+          },
+          "hint": "Looking something up changes nothing, and `Ξ` says exactly that. Import the state with `Ξ` instead of `Δ`."
+        }
+      ],
+      "CheckIn": [
+        {
+          "text": "Take a guest as input and output a room",
+          "check": {
+            "var": [
+              "g?",
+              "r!"
+            ]
+          },
+          "hint": "The guest is an input (`?`), the room the guest gets an output (`!`). You don't have to say which room that is: any free room will do, so the spec can leave the choice open."
+        },
+        {
+          "text": "Only guests who aren't staying yet",
+          "check": {
+            "holds": "g? ∉ guests"
+          },
+          "hint": "A precondition: the guest must not be staying already (`∉`)."
+        },
+        {
+          "text": "Give out a free room",
+          "check": {
+            "holds": "r! ∉ ran room"
+          },
+          "hint": "A room is taken if some guest has it, so the taken rooms are the range of the room function (`ran`). The room you give out must not be one of them. Which free room it is doesn't have to be specified."
+        },
+        {
+          "text": "Give the guest the room",
+          "check": {
+            "holds": "room′ = room ∪ {g? ↦ r!}"
+          },
+          "hint": "Say what the room function is afterwards (`′`) in terms of before: the old pairs plus the new one (`∪`, `↦`)."
+        },
+        {
+          "text": "The guest is staying afterwards",
+          "check": {
+            "holds": "guests′ = guests ∪ {g?}"
+          },
+          "hint": "Once your after-state gives the guest the room, the invariant already takes care of this: the guests who are staying are the ones with a room. You can also say it directly."
+        }
+      ]
+    }
+  },
+  "state": {
+    "invariantPrompt": "No two guests may have the same room.",
+    "name": "Hotel",
+    "prompt": "The guests who are staying and the room each one has. No two guests share a room.",
+    "declarations": [
+      {
+        "text": "guests : ℙ GUEST",
+        "requirements": [
+          "R1"
+        ]
+      },
+      {
+        "text": "room : GUEST ⇸ ROOM",
+        "requirements": [
+          "R1"
+        ]
+      }
+    ],
+    "predicates": [
+      {
+        "text": "guests = dom room",
+        "requirements": [
+          "R1"
+        ]
+      },
+      {
+        "text": "∀ g₁, g₂ ∈ dom room . room(g₁) = room(g₂) ⇒ g₁ = g₂",
+        "requirements": [
+          "R2"
+        ],
+        "hidden": true
+      }
+    ]
+  },
+  "init": {
+    "name": "InitHotel",
+    "prompt": "At the start, nobody is staying.",
+    "declarations": [
+      {
+        "text": "Hotel",
+        "requirements": []
+      }
+    ],
+    "predicates": [
+      {
+        "text": "guests = ∅",
+        "requirements": [
+          "R3"
+        ]
+      }
+    ]
+  },
+  "operations": [
+    {
+      "name": "WhichRoom",
+      "kind": "query",
+      "prompt": "Look up a guest's room.",
+      "declarations": [
+        {
+          "text": "ΞHotel",
+          "requirements": []
+        },
+        {
+          "text": "g? : GUEST",
+          "requirements": [
+            "R4"
+          ]
+        },
+        {
+          "text": "r! : ROOM",
+          "requirements": [
+            "R4"
+          ]
+        }
+      ],
+      "predicates": [
+        {
+          "text": "g? ∈ guests",
+          "requirements": [
+            "R4"
+          ]
+        },
+        {
+          "text": "r! = room(g?)",
+          "requirements": [
+            "R4"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "name": "CheckIn",
+      "kind": "update",
+      "prompt": "Check a guest in and give them a free room.",
+      "declarations": [
+        {
+          "text": "ΔHotel",
+          "requirements": []
+        },
+        {
+          "text": "g? : GUEST",
+          "requirements": [
+            "R5"
+          ]
+        },
+        {
+          "text": "r! : ROOM",
+          "requirements": [
+            "R5"
+          ]
+        }
+      ],
+      "predicates": [
+        {
+          "text": "g? ∉ guests",
+          "requirements": [
+            "R5"
+          ]
+        },
+        {
+          "text": "r! ∉ ran room",
+          "requirements": [
+            "R2",
+            "R5"
+          ],
+          "hidden": true
+        },
+        {
+          "text": "room′ = room ∪ {g? ↦ r!}",
+          "requirements": [
+            "R5"
+          ],
+          "hidden": true
+        }
+      ]
+    }
+  ],
+  "extraOperations": [
+    {
+      "name": "CheckOut",
+      "kind": "update",
+      "declarations": [
+        {
+          "text": "ΔHotel",
+          "requirements": []
+        },
+        {
+          "text": "g? : GUEST",
+          "requirements": []
+        }
+      ],
+      "predicates": [
+        {
+          "text": "g? ∈ guests",
+          "requirements": []
+        },
+        {
+          "text": "room′ = room ∖ {g? ↦ room(g?)}",
+          "requirements": []
+        }
+      ]
+    }
+  ]
+}

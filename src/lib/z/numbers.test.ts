@@ -222,3 +222,18 @@ describe('printing', () => {
     expect(printTerm(T('t ∈ ℝ ∖ ℚ'))).toBe('t ∈ ℝ ∖ ℚ');
   });
 });
+
+describe('arithmetic in goal proofs', () => {
+  // v = balance′(u) says nothing about balance(u): the terms must be the same, not only the shape
+  it('never mixes up different terms of the same shape', async () => {
+    const { proveGoal } = await import('./infer');
+    const { referenceSpecOf } = await import('../spec/topics');
+    const s = structuredClone(referenceSpecOf('bank-account')!);
+    const w = s.operations.find((o) => o.name === 'Withdraw')!;
+    w.preds = w.preds.replace('balance′ = (balance ∖ {a? ↦ balance(a?)}) ∪ {a? ↦ balance(a?) - amount?}', 'balance′(a?) = balance(a?) - amount?');
+    const an = analyseSpec(s);
+    expect(proveGoal(s, an, w.id, T('balance′ = balance ∖ {a? ↦ balance(a?)} ∪ {a? ↦ balance(a?) - amount?}'))).toBeNull();
+    expect(proveGoal(s, an, w.id, T('balance′(a?) + amount? = balance(a?)'))).not.toBeNull();
+    expect(proveGoal(s, an, w.id, T('balance′(a?) = balance(a?)'))).toBeNull();
+  });
+});

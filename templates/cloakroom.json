@@ -1,0 +1,368 @@
+{
+  "id": "cloakroom",
+  "title": "Cloakroom",
+  "short": "Cloakroom",
+  "icon": "shirt",
+  "description": "Theatre guests show their ticket to hand in and collect their coats.",
+  "card": [
+    "At a theatre cloakroom, guests hand in their coats.",
+    "They show their theatre ticket, and the coat is kept under that ticket.",
+    "Guests can only store one coat per ticket.",
+    "The attendant can see how many coats are in the cloakroom."
+  ],
+  "typesPrompt": "The cloakroom deals with theatre tickets and coats.",
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "A coat is kept under the theatre ticket its owner showed. Guests can only store one coat per ticket."
+    },
+    {
+      "id": "R2",
+      "text": "The cloakroom keeps track of which tickets have a coat checked in."
+    },
+    {
+      "id": "R3",
+      "text": "Initially, no coats are checked in."
+    },
+    {
+      "id": "R4",
+      "text": "The attendant can see how many coats are in the cloakroom."
+    },
+    {
+      "id": "R5",
+      "text": "A guest can hand in a coat by showing a ticket that has no coat checked in yet."
+    }
+  ],
+  "givenSets": [
+    {
+      "name": "TICKET",
+      "values": [
+        "A12",
+        "A13",
+        "B04",
+        "C21",
+        "D08",
+        "F15",
+        "G03",
+        "H11"
+      ],
+      "infinite": true
+    },
+    {
+      "name": "COAT",
+      "values": [
+        "greenParka",
+        "wornTrenchcoat",
+        "yellowRaincoat",
+        "tweedBlazer",
+        "redDuffle",
+        "navyPeacoat",
+        "fakeFurCoat",
+        "denimJacket"
+      ],
+      "infinite": true
+    }
+  ],
+  "typeOptions": [
+    {
+      "name": "GUEST",
+      "values": [
+        "Alma",
+        "Bodo",
+        "Cleo",
+        "Dario",
+        "Edda",
+        "Fritz"
+      ],
+      "infinite": true
+    },
+    {
+      "name": "SHOW",
+      "values": [
+        "Hamlet",
+        "Carmen",
+        "Faust",
+        "Tosca",
+        "Medea",
+        "Nabucco"
+      ],
+      "infinite": true
+    },
+    {
+      "name": "DATE",
+      "values": [
+        "2.Feb",
+        "17.Apr",
+        "8.Jun",
+        "23.Jul",
+        "5.Sep",
+        "11.Nov",
+        "29.Jan",
+        "14.Mar"
+      ],
+      "infinite": true
+    }
+  ],
+  "goals": {
+    "types": [
+      {
+        "text": "A type for tickets",
+        "check": {
+          "given": "TICKET"
+        },
+        "hint": "Tickets need a given set of their own. Click +TICKET, or type a name between the brackets."
+      },
+      {
+        "text": "A type for coats",
+        "check": {
+          "given": "COAT"
+        },
+        "hint": "Coats need a given set of their own. Click +COAT, or type a name between the brackets."
+      }
+    ],
+    "state": [
+      {
+        "text": "Which tickets have a coat checked in",
+        "check": {
+          "var": "checkedIn"
+        },
+        "hint": "The tickets with a coat checked in are just a set: `ℙ TICKET`."
+      },
+      {
+        "text": "Which coat is kept under each ticket",
+        "check": {
+          "var": "coat"
+        },
+        "hint": "Each ticket has at most one coat. That's a partial function from tickets to coats (`⇸`)."
+      },
+      {
+        "text": "Exactly the tickets with a coat count as checked in",
+        "check": {
+          "holds": "checkedIn = dom coat"
+        },
+        "hint": "The tickets that have a coat are the domain of the coat function (`dom`). They must be the same set as the checked-in tickets (`=`)."
+      }
+    ],
+    "init": [
+      {
+        "text": "No coats checked in at the start",
+        "check": {
+          "holds": "checkedIn = ∅"
+        },
+        "hint": "At the start, the set of checked-in tickets is empty (`∅`)."
+      },
+      {
+        "text": "Nothing kept under any ticket at the start",
+        "check": {
+          "holds": "coat = ∅"
+        },
+        "hint": "You can say so directly. Or let the invariant do it: only checked-in tickets have a coat, and there are none yet."
+      }
+    ],
+    "ops": {
+      "CountCoats": [
+        {
+          "text": "Output a number",
+          "check": {
+            "var": "n!"
+          },
+          "hint": "Outputs end in `!`. A count is never negative, so the output is in `ℕ`."
+        },
+        {
+          "text": "Output how many coats are in the cloakroom",
+          "check": {
+            "holds": "n! = #checkedIn"
+          },
+          "hint": "Each checked-in ticket has one coat, and `#` counts the elements of a set."
+        },
+        {
+          "text": "Don't change anything",
+          "check": {
+            "holds": "checkedIn′ = checkedIn ∧ coat′ = coat"
+          },
+          "hint": "Looking something up changes nothing, and `Ξ` says exactly that. Import the state with `Ξ` instead of `Δ`."
+        }
+      ],
+      "HandIn": [
+        {
+          "text": "Take a coat and a ticket as inputs",
+          "check": {
+            "var": [
+              "c?",
+              "t?"
+            ]
+          },
+          "hint": "One input for the coat and one for the ticket the guest shows. Inputs end in `?`."
+        },
+        {
+          "text": "Only a ticket without a coat",
+          "check": {
+            "holds": "t? ∉ checkedIn"
+          },
+          "hint": "A precondition: the ticket must not have a coat checked in already (`∉`)."
+        },
+        {
+          "text": "Keep the coat under the ticket",
+          "check": {
+            "holds": "coat′ = coat ∪ {t? ↦ c?}"
+          },
+          "hint": "Say what the coat function is afterwards (`′`) in terms of before: the old pairs plus the new one (`∪`, `↦`)."
+        },
+        {
+          "text": "The ticket counts as checked in afterwards",
+          "check": {
+            "holds": "checkedIn′ = checkedIn ∪ {t?}"
+          },
+          "hint": "Once your after-state keeps the coat, the invariant already takes care of this: the checked-in tickets are the ones with a coat. You can also say it directly."
+        }
+      ]
+    }
+  },
+  "state": {
+    "invariantPrompt": "A ticket counts as checked in exactly when a coat is kept under it.",
+    "name": "Cloakroom",
+    "prompt": "The tickets with a coat checked in, and the coat kept under each.",
+    "declarations": [
+      {
+        "text": "checkedIn : ℙ TICKET",
+        "requirements": [
+          "R2"
+        ]
+      },
+      {
+        "text": "coat : TICKET ⇸ COAT",
+        "requirements": [
+          "R1"
+        ]
+      }
+    ],
+    "predicates": [
+      {
+        "text": "checkedIn = dom coat",
+        "requirements": [
+          "R1",
+          "R2"
+        ],
+        "hidden": true
+      }
+    ]
+  },
+  "init": {
+    "name": "InitCloakroom",
+    "prompt": "At the start, no coats are checked in.",
+    "declarations": [
+      {
+        "text": "Cloakroom",
+        "requirements": []
+      }
+    ],
+    "predicates": [
+      {
+        "text": "checkedIn = ∅",
+        "requirements": [
+          "R3"
+        ]
+      }
+    ]
+  },
+  "operations": [
+    {
+      "name": "CountCoats",
+      "kind": "query",
+      "prompt": "Say how many coats are in the cloakroom.",
+      "declarations": [
+        {
+          "text": "ΞCloakroom",
+          "requirements": []
+        },
+        {
+          "text": "n! : ℕ",
+          "requirements": [
+            "R4"
+          ]
+        }
+      ],
+      "predicates": [
+        {
+          "text": "n! = #checkedIn",
+          "requirements": [
+            "R4"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "name": "HandIn",
+      "kind": "update",
+      "prompt": "Take a coat and keep it under the ticket the guest shows.",
+      "declarations": [
+        {
+          "text": "ΔCloakroom",
+          "requirements": []
+        },
+        {
+          "text": "c? : COAT",
+          "requirements": [
+            "R5"
+          ]
+        },
+        {
+          "text": "t? : TICKET",
+          "requirements": [
+            "R5"
+          ]
+        }
+      ],
+      "predicates": [
+        {
+          "text": "t? ∉ checkedIn",
+          "requirements": [
+            "R5"
+          ]
+        },
+        {
+          "text": "coat′ = coat ∪ {t? ↦ c?}",
+          "requirements": [
+            "R5"
+          ],
+          "hidden": true
+        }
+      ]
+    }
+  ],
+  "extraOperations": [
+    {
+      "name": "Collect",
+      "kind": "update",
+      "declarations": [
+        {
+          "text": "ΔCloakroom",
+          "requirements": []
+        },
+        {
+          "text": "t? : TICKET",
+          "requirements": []
+        },
+        {
+          "text": "c! : COAT",
+          "requirements": []
+        }
+      ],
+      "predicates": [
+        {
+          "text": "t? ∈ checkedIn",
+          "requirements": []
+        },
+        {
+          "text": "c! = coat(t?)",
+          "requirements": []
+        },
+        {
+          "text": "coat′ = coat ∖ {t? ↦ coat(t?)}",
+          "requirements": []
+        }
+      ]
+    }
+  ]
+}
