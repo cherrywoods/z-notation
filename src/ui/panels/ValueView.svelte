@@ -2,7 +2,7 @@
   // Renders an example value in Z set notation (as on the lecture slides). With `before`,
   // elements added since the before-state are highlighted and removed ones struck out.
   import ValueView from './ValueView.svelte';
-  import { valueKey, type Value } from '../../lib/z/values';
+  import { formatNum, valueKey, type Value } from '../../lib/z/values';
 
   interface Props {
     value: Value;
@@ -39,7 +39,7 @@
   });
 </script>
 
-{#if value.k === 'atom'}<span class="atom">{value.name}</span>{:else if value.k === 'int'}<span class="num">{value.v}</span>{:else if value.k === 'tuple'}{#if value.elems.length === 2}<ValueView
+{#if value.k === 'atom'}<span class="atom">{value.name}</span>{:else if value.k === 'int' || value.k === 'rat'}<span class="num">{formatNum(value)}</span>{:else if value.k === 'tuple'}{#if value.elems.length === 2}<ValueView
       value={value.elems[0]}
     /><span class="maplet z-relation">{' ↦ '}</span><ValueView value={value.elems[1]} />{:else}({#each value.elems as e, i (i)}{#if i > 0}{', '}{/if}<ValueView value={e} />{/each}){/if}{:else if value.k === 'set' && items}{#if items.length === 0}<span
       class="z-set">∅</span

@@ -10,6 +10,8 @@ import {
   BOOL,
   ERROR,
   INT,
+  RAT,
+  REAL,
   describeType,
   isGround,
   pair,
@@ -17,6 +19,7 @@ import {
   product,
   relationParts,
   typeToString,
+  widerNum,
   type ZType,
 } from './types';
 
@@ -340,7 +343,7 @@ export class TypeChecker {
       case 'bool':
         return BOOL;
       case 'builtinSet':
-        return power(INT);
+        return power(t.set === 'ℚ' ? RAT : t.set === 'ℝ' ? REAL : INT);
       case 'emptyset':
         return power(this.unifier.fresh());
       case 'setDisplay': {
@@ -433,7 +436,7 @@ export class TypeChecker {
   private unop(t: Extract<Term, { kind: 'unop' }>, ty: ZType): ZType {
     if (t.op === 'neg') {
       if (!this.unify(ty, INT)) this.error(t, `‘-’ needs a number, but ${qt(t.arg)} is ${this.show(ty)}.`);
-      return INT;
+      return widerNum(INT, this.unifier.resolve(ty));
     }
     if (this.isErr(ty)) return t.op === '#' ? INT : ERROR;
     switch (t.op) {
@@ -481,13 +484,17 @@ export class TypeChecker {
       case '+':
       case '-':
       case '*':
+      case '/':
       case 'div':
       case 'mod':
       case '..':
         for (const [side, ty] of [[l, lt], [r, rt]] as [Term, ZType][]) {
           if (!this.unify(ty, INT)) this.error(side, `${qs(op)} needs numbers, but ${qt(side)} is ${this.show(ty)}.`);
         }
-        return op === '..' ? power(INT) : INT;
+        if (op === '..') return power(INT);
+        if (op === 'div' || op === 'mod') return INT;
+        // (the type to print: ℚ or ℝ if an operand is one; a quotient is at least in ℚ)
+        return widerNum(widerNum(this.unifier.resolve(lt), this.unifier.resolve(rt)), op === '/' ? RAT : INT);
       case '∪':
       case '∩':
       case '∖':

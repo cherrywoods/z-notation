@@ -8,7 +8,7 @@
 
 import type { Term } from '../ast';
 import { EvalError, equalValues, evalPred, evalPredChecked, evalTerm, failingBindings, memberOf, type Universe } from '../eval';
-import { isSetLike, valueKey, type Value } from '../values';
+import { compareNum, isNum, isSetLike, numToJs, valueKey, type Value } from '../values';
 
 type Env = Map<string, Value>;
 type Quant = Extract<Term, { kind: 'quant' }>;
@@ -121,7 +121,7 @@ function rel(t: Extract<Term, { kind: 'rel' }>, env: Env, u: Universe): number {
         for (const e of r.elems) if (!l.index.has(valueKey(e))) n++;
         return Math.max(1, n);
       }
-      if (l.k === 'int' && r.k === 'int') return numDist(Math.abs(l.v - r.v));
+      if (isNum(l) && isNum(r)) return numDist(Math.abs(numToJs(l) - numToJs(r)));
       return 1;
     }
     case '≠':
@@ -144,14 +144,13 @@ function rel(t: Extract<Term, { kind: 'rel' }>, env: Env, u: Universe): number {
     case '≤':
     case '>':
     case '≥': {
-      if (l.k !== 'int' || r.k !== 'int') throw new Error('not a number');
-      const a = l.v;
-      const b = r.v;
-      const ok = t.op === '<' ? a < b : t.op === '≤' ? a <= b : t.op === '>' ? a > b : a >= b;
+      if (!isNum(l) || !isNum(r)) throw new Error('not a number');
+      const cmp = compareNum(l, r);
+      const ok = t.op === '<' ? cmp < 0 : t.op === '≤' ? cmp <= 0 : t.op === '>' ? cmp > 0 : cmp >= 0;
       if (ok) return 0;
       // how far off (a strict comparison needs one more step past equality)
       const strict = t.op === '<' || t.op === '>';
-      return numDist(Math.abs(a - b) + (strict ? 1 : 0));
+      return numDist(Math.abs(numToJs(l) - numToJs(r)) + (strict ? 1 : 0));
     }
   }
 }

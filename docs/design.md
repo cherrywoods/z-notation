@@ -51,7 +51,7 @@ as on the slides, unicode only.
 * **Symbol library**: palette of common symbols (main row + "more"). Inserting e.g. ⇸
   inserts `X ⇸ Y` with X and Y as highlighted tab-stop fields.
 * **Typing**: ASCII shortcuts are auto-replaced (only ASCII, no LaTeX names):
-  `->` →, `-|>` ⇸, `<->` ↔, `|->` ↦, `PP` ℙ, `NN` ℕ, `ZZ` ℤ, `/\` ∧, `\/` ∨, `=>` ⇒,
+  `->` →, `-|>` ⇸, `<->` ↔, `|->` ↦, `PP` ℙ, `NN` ℕ, `ZZ` ℤ, `QQ` ℚ, `RR` ℝ, `/\` ∧, `\/` ∨, `=>` ⇒,
   `<=>` ⇔, `<=` ≤, `>=` ≥, `/=` ≠, `<:` ⊆, `{}` ∅, `'` ′, `@` ., `~` ¬, words `in`,
   `notin`, `union`, `inter`, `forall`, `exists`, `Delta…`/`Xi…`. Table in
   `src/lib/z/symbols.ts`. Ctrl+Z undoes a replacement.
@@ -80,8 +80,8 @@ In: given sets `[A, B]`; schema boxes (name in the top rule, declarations above 
 line, predicates below, one per line = conjunction); ℙ; ↔, ⇸, → (no injections/
 surjections); ↦; dom, ran; function application `f(x)` (also
 juxtaposition `f x`); ∈ ∉ ⊆ ⊂ ∪ ∩ ∖ ∅ #; set display `{a, b}`; set comprehension
-`{x ∈ S | P}` (+ optional `. e`); tuples, ×; ℕ ℕ₁ ℤ, `+ - * div mod`,
-`< ≤ > ≥` (whole numbers only); `= ≠`; `∧ ∨ ¬ ⇒ ⇔`; `∀ x ∈ S; y ∈ T | P . Q`, `∃ x ∈ S . P` (a plain period instead of •; `•`, `@` and `x : S` are still accepted); Δ/Ξ (structured
+`{x ∈ S | P}` (+ optional `. e`); tuples, ×; ℕ ℕ₁ ℤ ℚ ℝ, decimal literals (`36.5`),
+`+ - * / div mod` (`div`, `mod`, `..` need whole numbers), `< ≤ > ≥`; `= ≠`; `∧ ∨ ¬ ⇒ ⇔`; `∀ x ∈ S; y ∈ T | P . Q`, `∃ x ∈ S . P` (a plain period instead of •; `•`, `@` and `x : S` are still accepted); Δ/Ξ (structured
 import); decorations ′ ? !; optional Init schema (first declaration line is the state
 schema name, predicates on the unprimed state, as on the lecture slides; `State′` with primed
 predicates is accepted too).
@@ -89,6 +89,14 @@ predicates is accepted too).
 Out: free types `::=`, abbreviations `==`, axiomatic definitions, general schema
 inclusion, schema calculus (∧/∨ of schemas, total operations with reports), sequences,
 ⤔ ↣ ↠ ⤖, relational image ⦇⦈, ⊕ ⩤ ◁ ▷ ⩥, θ, pre.
+
+Numbers: ℕ₁ ⊆ ℕ ⊆ ℤ ⊆ ℚ ⊆ ℝ share one type (as in ISO Z), so `x : ℝ` and `n : ℕ` can be
+compared and added. Values are exact fractions (`values.ts`): 0.1 + 0.2 = 0.3, 1 / 3
+prints as `1/3`, a finite decimal as `2.5`. There are no irrational values (no √, π), so
+ℚ and ℝ contain the same computed values. Quantifiers over ℚ / ℝ try the window's whole
+numbers and halves plus fractions of the spec (bounded verdicts). The prover treats ℤ as
+"every number" only while nothing in scope is declared with ℚ / ℝ and the term has no `/`
+or decimal.
 
 ## Architecture
 

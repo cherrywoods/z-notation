@@ -2,6 +2,7 @@
 //
 //   atoms    elements of given sets ('Dune' ∈ BOOK, '2.Feb' ∈ DATE)
 //   ints     whole numbers
+//   rats     other numbers (ℚ, ℝ) as exact fractions n/d, so that 0.1 + 0.2 = 0.3
 //   tuples   (a, b, …) — a maplet a ↦ b is the pair (a, b)
 //   sets     finite sets with a canonical element order and O(1) membership
 //   lazy     sets that are infinite or too large to list (ℕ, ℙ BOOK, BOOK ⇸ MEMBER, …);
@@ -29,6 +30,17 @@ export interface IntValue {
   k: 'int';
   v: number;
 }
+/**
+ * A number that is not whole, as an exact fraction n/d in lowest terms with d ≥ 2
+ * (a whole number is always an IntValue, so equal numbers have equal keys). There are
+ * no irrational values: every number the evaluator computes (+ - * /) is rational.
+ */
+export interface RatValue {
+  k: 'rat';
+  n: number;
+  d: number;
+}
+export type NumValue = IntValue | RatValue;
 export interface TupleValue {
   k: 'tuple';
   elems: readonly Value[];
@@ -44,6 +56,8 @@ export type LazyDesc =
   | { kind: 'nat' } // ℕ
   | { kind: 'nat1' } // ℕ₁
   | { kind: 'int' } // ℤ
+  | { kind: 'rat' } // ℚ
+  | { kind: 'real' } // ℝ
   | { kind: 'range'; lo: number; hi: number } // lo .. hi (large)
   | { kind: 'power'; base: SetLike } // ℙ S
   | { kind: 'rel' | 'pfun' | 'tfun'; from: SetLike; to: SetLike } // X ↔ Y, X ⇸ Y, X → Y
@@ -63,7 +77,7 @@ export interface LazySetValue {
   desc: LazyDesc;
 }
 export type SetLike = SetValue | LazySetValue;
-export type Value = AtomValue | IntValue | TupleValue | SetValue | LazySetValue;
+export type Value = AtomValue | IntValue | RatValue | TupleValue | SetValue | LazySetValue;
 
 // ── constructors ───────────────────────────────────────────────────────────────
 
@@ -87,6 +101,132 @@ export function formatNumber(n: number): string {
   if (e < 0) return `${sign}0.${'0'.repeat(-e - 1)}${digits}`;
   return sign + digits + '0'.repeat(Math.max(0, e - rest.length));
 }
+// ── numbers ────────────────────────────────────────────────────────────────────
+
+export const isNum = (v: Value): v is NumValue => v.k === 'int' || v.k === 'rat';
+
+/** Thrown when an exact result does not fit into safe integers. */
+export class NumberRangeError extends RangeError {}
+
+function bgcd(a: bigint, b: bigint): bigint {
+  if (a < 0n) a = -a;
+  if (b < 0n) b = -b;
+  while (b) [a, b] = [b, a % b];
+  return a;
+}
+
+const SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+
+/** The number n/d (d ≠ 0) in lowest terms; NumberRangeError if it needs unsafe integers. */
+export function ratio(n: bigint | number, d: bigint | number = 1n): NumValue {
+  let N = BigInt(n);
+  let D = BigInt(d);
+  if (D === 0n) throw new RangeError('division by zero');
+  if (D < 0n) {
+    N = -N;
+    D = -D;
+  }
+  const g = bgcd(N, D) || 1n;
+  N /= g;
+  D /= g;
+  if (N > SAFE || -N > SAFE || D > SAFE) throw new NumberRangeError('number too large');
+  return D === 1n ? int(Number(N)) : { k: 'rat', n: Number(N), d: Number(D) };
+}
+
+/** Numerator and denominator (d ≥ 1). */
+export const numParts = (v: NumValue): [bigint, bigint] => (v.k === 'int' ? [BigInt(v.v), 1n] : [BigInt(v.n), BigInt(v.d)]);
+
+/** Approximate value as a JS number (for distances and sizes; never for verdicts). */
+export const numToJs = (v: NumValue): number => (v.k === 'int' ? v.v : v.n / v.d);
+
+/** a + b, a - b, a * b, a / b exactly (b ≠ 0 for /). */
+export function arith(op: '+' | '-' | '*' | '/', a: NumValue, b: NumValue): NumValue {
+  if (a.k === 'int' && b.k === 'int' && op !== '/') {
+    const r = op === '+' ? a.v + b.v : op === '-' ? a.v - b.v : a.v * b.v;
+    if (Number.isSafeInteger(r)) return int(r);
+  }
+  const [an, ad] = numParts(a);
+  const [bn, bd] = numParts(b);
+  switch (op) {
+    case '+':
+      return ratio(an * bd + bn * ad, ad * bd);
+    case '-':
+      return ratio(an * bd - bn * ad, ad * bd);
+    case '*':
+      return ratio(an * bn, ad * bd);
+    case '/':
+      return ratio(an * bd, ad * bn);
+  }
+}
+
+export const negNum = (v: NumValue): NumValue => (v.k === 'int' ? int(-v.v) : { k: 'rat', n: -v.n, d: v.d });
+
+/** Numeric order: negative, 0 or positive. */
+export function compareNum(a: NumValue, b: NumValue): number {
+  if (a.k === 'int' && b.k === 'int') return a.v - b.v;
+  const [an, ad] = numParts(a);
+  const [bn, bd] = numParts(b);
+  const x = an * bd - bn * ad;
+  return x < 0n ? -1 : x > 0n ? 1 : 0;
+}
+
+/** A decimal literal ('42', '-0.25') exactly; null if it does not fit. */
+export function numFromDecimal(text: string): NumValue | null {
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(text);
+  if (!m) return null;
+  const [, sign, whole, frac = ''] = m;
+  try {
+    const v = ratio(BigInt(sign + whole + frac), 10n ** BigInt(frac.length));
+    return v;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The number a literal of the AST stands for (`num` terms keep a JS number: 0.1 is
+ * read back from its shortest decimal form, so it is exactly 1/10).
+ */
+export function numOfLiteral(x: number): NumValue {
+  if (Number.isSafeInteger(x)) return int(x);
+  return numFromDecimal(formatNumber(x)) ?? int(Math.round(x));
+}
+
+/**
+ * A computed JS number (e.g. a candidate 2.5 or 0.1 + 0.2) as an exact value, rounded to
+ * 12 significant digits so that floating-point noise disappears.
+ */
+export function numFromJs(x: number): NumValue {
+  if (Number.isSafeInteger(x)) return int(x);
+  return numOfLiteral(Number(x.toPrecision(12)));
+}
+
+/** Is the denominator a product of 2s and 5s (so the number has a finite decimal form)? */
+function decimalDigits(d: bigint): number | null {
+  let twos = 0;
+  let fives = 0;
+  while (d % 2n === 0n) {
+    d /= 2n;
+    twos++;
+  }
+  while (d % 5n === 0n) {
+    d /= 5n;
+    fives++;
+  }
+  return d === 1n ? Math.max(twos, fives) : null;
+}
+
+/** A number as Z text: `42`, `-2.5`, or `1/3` when it has no finite decimal form. */
+export function formatNum(v: NumValue): string {
+  if (v.k === 'int') return formatNumber(v.v);
+  const [n, d] = numParts(v);
+  const digits = decimalDigits(d);
+  if (digits === null) return `${n}/${d}`;
+  const scaled = (n < 0n ? -n : n) * 10n ** BigInt(digits) / d;
+  const s = scaled.toString().padStart(digits + 1, '0');
+  return `${n < 0n ? '-' : ''}${s.slice(0, -digits)}.${s.slice(-digits)}`;
+}
+
 export const tuple = (elems: readonly Value[]): TupleValue => ({ k: 'tuple', elems });
 export const pair = (a: Value, b: Value): TupleValue => tuple([a, b]);
 export const lazy = (desc: LazyDesc): LazySetValue => ({ k: 'lazy', desc });
@@ -126,6 +266,8 @@ export function valueKey(v: Value): string {
   switch (v.k) {
     case 'int':
       return `i${v.v}`;
+    case 'rat':
+      return `i${v.n}/${v.d}`;
     case 'atom':
       return `a${v.set.length}:${v.set}${v.name.length}:${v.name}`;
     default: {
@@ -146,6 +288,8 @@ function lazyKey(d: LazyDesc): string {
     case 'nat':
     case 'nat1':
     case 'int':
+    case 'rat':
+    case 'real':
       return d.kind;
     case 'range':
       return `range(${d.lo},${d.hi})`;
@@ -171,24 +315,27 @@ export function valueEquals(a: Value, b: Value): boolean {
   if (a === b) return true;
   if (a.k !== b.k) return false;
   if (a.k === 'int') return a.v === (b as IntValue).v;
+  if (a.k === 'rat') return a.n === (b as RatValue).n && a.d === (b as RatValue).d;
   if (a.k === 'atom') return a.set === (b as AtomValue).set && a.name === (b as AtomValue).name;
   if (a.k === 'set' && a.elems.length !== (b as SetValue).elems.length) return false;
   return valueKey(a) === valueKey(b);
 }
 
-const KIND_ORDER: Record<Value['k'], number> = { int: 0, atom: 1, tuple: 2, set: 3, lazy: 4 };
+// (whole numbers and fractions are ordered together, numerically)
+const KIND_ORDER: Record<Value['k'], number> = { int: 0, rat: 0, atom: 1, tuple: 2, set: 3, lazy: 4 };
 const collator = new Intl.Collator('en', { numeric: true });
 
 /**
- * Canonical total order: ints numerically; atoms by set, then carrier position
+ * Canonical total order: numbers numerically; atoms by set, then carrier position
  * (`ord`), then name (natural order, so train2 < train10); tuples and sets
  * lexicographically.
  */
 export function compareValues(a: Value, b: Value): number {
-  if (a.k !== b.k) return KIND_ORDER[a.k] - KIND_ORDER[b.k];
+  if (KIND_ORDER[a.k] !== KIND_ORDER[b.k]) return KIND_ORDER[a.k] - KIND_ORDER[b.k];
   switch (a.k) {
     case 'int':
-      return a.v - (b as IntValue).v;
+    case 'rat':
+      return compareNum(a, b as NumValue);
     case 'atom': {
       const bb = b as AtomValue;
       if (a.set !== bb.set) return a.set < bb.set ? -1 : 1;
@@ -226,7 +373,8 @@ export function compareValues(a: Value, b: Value): number {
 export function printValue(v: Value): string {
   switch (v.k) {
     case 'int':
-      return formatNumber(v.v);
+    case 'rat':
+      return formatNum(v);
     case 'atom':
       return v.name;
     case 'tuple':
@@ -254,6 +402,10 @@ function printLazy(d: LazyDesc, min: number): string {
       return 'ℕ₁';
     case 'int':
       return 'ℤ';
+    case 'rat':
+      return 'ℚ';
+    case 'real':
+      return 'ℝ';
     case 'range':
       return wrap(2, `${formatNumber(d.lo)} .. ${formatNumber(d.hi)}`);
     case 'power':

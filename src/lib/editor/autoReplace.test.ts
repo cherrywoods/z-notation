@@ -38,6 +38,9 @@ describe('auto-replace while typing', () => {
     expect(type('onLoan : PP BOOK ')).toBe('onLoan : ℙ BOOK ');
     expect(type('n : NN ')).toBe('n : ℕ ');
     expect(type('n : NN1 ')).toBe('n : ℕ₁ ');
+    expect(type('q : QQ ')).toBe('q : ℚ ');
+    expect(type('t : RR ')).toBe('t : ℝ ');
+    expect(type('x = a / 2 ')).toBe('x = a / 2 '); // a lone slash is division
     expect(type('forall x in S @ P')).toBe('∀ x ∈ S . P');
     expect(type('pin ')).toBe('pin ');
     expect(type('A union B')).toBe('A ∪ B');

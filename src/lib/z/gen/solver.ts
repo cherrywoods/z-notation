@@ -11,7 +11,7 @@
 import type { Term } from '../ast';
 import { evalPred, evalTerm, memberOf, memberOfDeclared, type Universe } from '../eval';
 import { freeVars } from '../print';
-import { int, isSetLike, valueEquals, valueKey, type SetLike, type Value } from '../values';
+import { int, isSetLike, numToJs, valueEquals, valueKey, type SetLike, type Value } from '../values';
 import { now } from './clock';
 import { dist, hasBinder } from './dist';
 import { allowedElements, candidatesNear, completeEnum, emptySpec, enumDom, genSet, isScalarDom, isSetDom, mutateDom, repairSet, sampleDom, type Dom, type SetSpec } from './dom';
@@ -854,15 +854,16 @@ export class Search {
   private scalarCands(d: Dom): Value[] {
     const base = enumDom(d) ?? [];
     if (d.k !== 'int') return base;
-    const have = new Set(d.cands);
-    const extra = new Set<number>();
+    const have = new Set(base.map(valueKey));
+    const extra = new Map<string, Value>();
     const walk = (v: Value): void => {
-      if (v.k === 'int') {
-        if (!have.has(v.v) && v.v >= d.lo && v.v <= d.hi) extra.add(v.v);
+      if (v.k === 'int' || (v.k === 'rat' && d.frac)) {
+        const x = numToJs(v);
+        if (!have.has(valueKey(v)) && x >= d.lo && x <= d.hi) extra.set(valueKey(v), v);
       } else if ((v.k === 'tuple' || v.k === 'set') && extra.size < 40) v.elems.forEach(walk);
     };
     for (const v of this.env.values()) walk(v);
-    return extra.size ? [...base, ...[...extra].map(int)] : base;
+    return extra.size ? [...base, ...extra.values()] : base;
   }
 
   private specFor(v: number, guides = this.pl.setGuides[v]): SetSpec {

@@ -39,6 +39,7 @@ const BINOP_PREC: Record<string, number> = {
   '∪': P.add,
   '∖': P.add,
   '*': P.mul,
+  '/': P.mul,
   div: P.mul,
   mod: P.mul,
   '∩': P.mul,
@@ -185,6 +186,17 @@ export function printDecl(d: Decl): string {
 }
 
 // ── structure ──────────────────────────────────────────────────────────────────
+
+/**
+ * Does the term mention numbers that need not be whole: ℚ, ℝ, `/` or a decimal literal?
+ * (Without them, every number of a spec is in ℤ.)
+ */
+export function mentionsFractions(t: Term): boolean {
+  if (t.kind === 'builtinSet') return t.set === 'ℚ' || t.set === 'ℝ';
+  if (t.kind === 'binop' && t.op === '/') return true;
+  if (t.kind === 'num') return !Number.isInteger(t.value);
+  return children(t).some(mentionsFractions);
+}
 
 /** Direct sub-terms (declaration types included), in source order. */
 export function children(t: Term): Term[] {

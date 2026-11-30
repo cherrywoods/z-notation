@@ -163,6 +163,23 @@ const STATIC: Record<string, Entry> = {
     example: 'balance : ACCOUNT ⇸ ℤ',
     notes: ['An account can be overdrawn, so a balance can be negative.'],
   },
+  rat: {
+    title: 'Rational numbers',
+    short: 'All fractions a / b of whole numbers, like 0.5, -2.25 or 1/3.',
+    definition: 'ℚ == { a ∈ ℤ; b ∈ ℕ₁ . a / b }',
+    example: 'share : MEMBER ⇸ ℚ\nshare(Ada) = 1 / 3',
+    notes: ['ℤ ⊆ ℚ: every whole number is a fraction too, so `x : ℚ` and `n : ℕ` can be added and compared.'],
+  },
+  real: {
+    title: 'Real numbers',
+    short: 'All numbers on the number line, with decimals: 2.5, -0.1, 1/3, …',
+    definition: 'ℕ ⊆ ℤ ⊆ ℚ ⊆ ℝ',
+    example: 'temperature : PATIENT ⇸ ℝ\ntemperature(Ana) > 38.5',
+    notes: [
+      '`/` divides: 7 / 2 = 3.5 (`div` and `mod` stay for whole numbers).',
+      'The examples compute exactly with fractions, so 0.1 + 0.2 = 0.3.',
+    ],
+  },
   cross: {
     title: 'Cartesian product',
     short: '`X × Y` is the set of all pairs (x, y) with x ∈ X and y ∈ Y.',

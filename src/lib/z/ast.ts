@@ -24,9 +24,16 @@ export type BinOp =
   | '+'
   | '-'
   | '*'
+  | '/' // division (ℚ, ℝ)
   | 'div'
   | 'mod'
   | '..'; // number range a..b
+
+/** The number sets, ℕ₁ ⊆ ℕ ⊆ ℤ ⊆ ℚ ⊆ ℝ. */
+export type BuiltinSet = 'ℕ' | 'ℕ₁' | 'ℤ' | 'ℚ' | 'ℝ';
+export const NUMBER_SETS: readonly BuiltinSet[] = ['ℕ₁', 'ℕ', 'ℤ', 'ℚ', 'ℝ'];
+/** Is number set `a` a subset of `b`? */
+export const numberSubset = (a: BuiltinSet, b: BuiltinSet): boolean => NUMBER_SETS.indexOf(a) <= NUMBER_SETS.indexOf(b);
 
 /** Prefix operators on expressions. */
 export type UnOp = 'dom' | 'ran' | 'ℙ' | '#' | 'neg';
@@ -37,8 +44,8 @@ export type RelOp = '=' | '≠' | '∈' | '∉' | '⊆' | '⊂' | '<' | '≤' | 
 export type Term =
   // ── expressions ────────────────────────────────────────────────────────────
   | { kind: 'name'; name: string; base: string; decoration: Decoration; span: Span }
-  | { kind: 'num'; value: number; span: Span } // 3, -3 (a minus before a literal is folded in)
-  | { kind: 'builtinSet'; set: 'ℕ' | 'ℕ₁' | 'ℤ'; span: Span }
+  | { kind: 'num'; value: number; span: Span } // 3, -3, 2.5 (a minus before a literal is folded in)
+  | { kind: 'builtinSet'; set: BuiltinSet; span: Span }
   | { kind: 'emptyset'; span: Span }
   | { kind: 'setDisplay'; elems: Term[]; span: Span } // {a, b, c}
   | { kind: 'setComp'; decls: VarDecl[]; pred?: Term; expr?: Term; span: Span } // { x ∈ S | P . e }

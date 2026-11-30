@@ -1,11 +1,12 @@
 // Evaluator for well-typed terms over a finite example universe.
 //
-// Given sets are the finite example carriers of a `Universe`. ℕ, ℤ, ℙ S, X ⇸ Y, …
-// evaluate to lazy sets: membership is exact (e.g. 5000 ∈ ℕ₁).
+// Given sets are the finite example carriers of a `Universe`. ℕ, ℤ, ℚ, ℝ, ℙ S, X ⇸ Y, …
+// evaluate to lazy sets: membership is exact (e.g. 5000 ∈ ℕ₁, 2.5 ∉ ℤ). Numbers are
+// exact fractions (values.ts), so 0.1 + 0.2 = 0.3 and (1 / 3) * 3 = 1.
 //
-// Infinite sets and honest verdicts. When ℕ or ℤ must be *listed* (∀ n : ℕ,
+// Infinite sets and honest verdicts. When ℕ, ℤ, ℚ or ℝ must be *listed* (∀ n : ℕ,
 // { n : ℕ | … }) only a window [intMin, intMax] plus a few "probe" numbers beyond it
-// can be tried. A verdict that depended on such a cut-off is *bounded*
+// (for ℚ and ℝ also the halves in between, and the fractions of the spec) can be tried. A verdict that depended on such a cut-off is *bounded*
 // (`evalPredChecked` reports it), unless a concrete witness decides it exactly:
 // ∀ n ∈ ℕ . n < 50 is exactly false because the probe 100 is a counterexample.
 // A comprehension over ℕ becomes an `approx` set that knows some of its elements and
@@ -28,9 +29,16 @@ import {
   atom,
   compareValues,
   containsFresh,
+  arith,
+  compareNum,
   int,
+  isNum,
   isPair,
   isSetLike,
+  negNum,
+  numFromJs,
+  numOfLiteral,
+  NumberRangeError,
   lazy,
   mkSet,
   pair,
@@ -41,6 +49,7 @@ import {
   type AtomValue,
   type LazyDesc,
   type LazySetValue,
+  type NumValue,
   type SetLike,
   type SetValue,
   type TupleValue,
@@ -295,9 +304,9 @@ function ev(t: Term, env: Env, c: Ctx): Value {
       throw new EvalError(`No value for ${q(t.name)}`, t.span);
     }
     case 'num':
-      return int(t.value);
+      return numOfLiteral(t.value);
     case 'builtinSet':
-      return lazy({ kind: t.set === 'ℕ' ? 'nat' : t.set === 'ℕ₁' ? 'nat1' : 'int' });
+      return lazy({ kind: NUMBER_SET_KIND[t.set] });
     case 'emptyset':
       return EMPTY;
     case 'setDisplay':
@@ -325,7 +334,7 @@ function ev(t: Term, env: Env, c: Ctx): Value {
         case '#':
           return int(finite(v, t.arg, c).elems.length);
         case 'neg':
-          return int(-asInt(v, t.arg));
+          return negNum(asNum(v, t.arg));
       }
       break;
     }
@@ -426,11 +435,21 @@ function evBinop(t: Extract<Term, { kind: 'binop' }>, env: Env, c: Ctx): Value {
       return lazy({ kind: 'setop', op: t.op, left: ls, right: rs });
     }
     case '+':
-      return int(asInt(l, t.left) + asInt(r, t.right));
     case '-':
-      return int(asInt(l, t.left) - asInt(r, t.right));
     case '*':
-      return int(asInt(l, t.left) * asInt(r, t.right));
+    case '/': {
+      const a = asNum(l, t.left);
+      const b = asNum(r, t.right);
+      if (t.op === '/' && b.k === 'int' && b.v === 0) {
+        throw new EvalError(`${q(printTerm(t))} is undefined: division by zero`, t.span, 'undefined', () => `${printTerm(t)} is undefined when ${printTerm(t.right)} = 0`);
+      }
+      try {
+        return arith(t.op, a, b);
+      } catch (e) {
+        if (e instanceof NumberRangeError) throw new EvalError(`${q(printTerm(t))} is too large to compute with`, t.span, 'too-large');
+        throw e;
+      }
+    }
     case 'div':
     case 'mod': {
       const a = asInt(l, t.left);
@@ -532,13 +551,13 @@ function pred(t: Term, env: Env, c: Ctx): boolean {
         case '⊂':
           return subset(l, r, t, c) && !equal(l, r, c);
         case '<':
-          return asInt(l, t.left) < asInt(r, t.right);
+          return compareNum(asNum(l, t.left), asNum(r, t.right)) < 0;
         case '≤':
-          return asInt(l, t.left) <= asInt(r, t.right);
+          return compareNum(asNum(l, t.left), asNum(r, t.right)) <= 0;
         case '>':
-          return asInt(l, t.left) > asInt(r, t.right);
+          return compareNum(asNum(l, t.left), asNum(r, t.right)) > 0;
         case '≥':
-          return asInt(l, t.left) >= asInt(r, t.right);
+          return compareNum(asNum(l, t.left), asNum(r, t.right)) >= 0;
       }
       break;
     }
@@ -755,8 +774,8 @@ function subset(l: Value, r: Value, t: Extract<Term, { kind: 'rel' }>, c: Ctx): 
   const ls = asSetLike(l, t.left);
   const rs = asSetLike(r, t.right);
   if (ls.k === 'lazy' && rs.k === 'lazy') {
-    // ℕ₁ ⊆ ℕ ⊆ ℤ, and large ranges inside them (all of these sets are intervals)
-    const rank: Record<string, number> = { nat1: 1, nat: 2, int: 3 };
+    // ℕ₁ ⊆ ℕ ⊆ ℤ ⊆ ℚ ⊆ ℝ, and large ranges inside them (ℚ = ℝ for the values there are)
+    const rank: Record<string, number> = { nat1: 1, nat: 2, int: 3, rat: 4, real: 4 };
     const ld = ls.desc;
     if (valueEquals(ls, rs)) return true;
     if (ld.kind in rank && rs.desc.kind in rank) return rank[ld.kind] <= rank[rs.desc.kind];
@@ -815,6 +834,10 @@ function member(v: Value, s: SetLike, c: Ctx): boolean {
       return v.k === 'int' && v.v >= 1;
     case 'int':
       return v.k === 'int';
+    case 'rat':
+    case 'real':
+      // every number value is rational (there is no √ or π to compute an irrational one)
+      return isNum(v);
     case 'range':
       return v.k === 'int' && v.v >= d.lo && v.v <= d.hi;
     case 'given':
@@ -896,6 +919,8 @@ function infiniteSet(s: SetLike, c: Ctx): boolean | null {
     case 'nat':
     case 'nat1':
     case 'int':
+    case 'rat':
+    case 'real':
     case 'given':
       return true;
     case 'range':
@@ -977,6 +1002,9 @@ function enumerate(s: SetLike, c: Ctx, bounded: boolean): Value[] | null {
       return bounded ? intRange(Math.max(1, intMin), intMax, c) : null;
     case 'int':
       return bounded ? intRange(intMin, intMax, c) : null;
+    case 'rat':
+    case 'real':
+      return bounded ? fracWindow(c) : null;
     case 'range':
       return intRange(d.lo, d.hi, c);
     case 'given':
@@ -1062,6 +1090,17 @@ function listFor(s: SetLike, c: Ctx, env: Env): Listing | null {
       const extra = probeNumbers(c, lo, Infinity, env).map((n) => ({ v: int(n), probe: true }));
       return { items: [...plain(window, true).items, ...extra], cut: true };
     }
+    case 'rat':
+    case 'real': {
+      const window = fracWindow(c);
+      if (!window) return null;
+      const seen = new Set(window.map(valueKey));
+      const extra: Listing['items'] = [];
+      for (const v of [...probeNumbers(c, -Infinity, Infinity, env).map(int), ...fracProbes(c, env)]) {
+        if (!seen.has(valueKey(v)) && seen.add(valueKey(v))) extra.push({ v, probe: true });
+      }
+      return { items: [...plain(window, true).items, ...extra], cut: true };
+    }
     case 'range': {
       const all = intRange(d.lo, d.hi, c);
       if (all) return plain(all, false);
@@ -1121,16 +1160,58 @@ function probeNumbers(c: Ctx, lo: number, hi: number, env?: Env): number[] {
   return [...out];
 }
 
-/** The numbers in the values of an environment (at most 200). */
+/** The whole numbers in the values of an environment (at most 200). */
 function numbersIn(env: Env): number[] {
-  const out = new Set<number>();
+  return numValuesIn(env).flatMap((v) => (v.k === 'int' ? [v.v] : []));
+}
+
+/** The numbers in the values of an environment (at most 200). */
+function numValuesIn(env: Env): NumValue[] {
+  const out = new Map<string, NumValue>();
   const walk = (v: Value): void => {
     if (out.size >= 200) return;
-    if (v.k === 'int') out.add(v.v);
+    if (isNum(v)) out.set(valueKey(v), v);
     else if (v.k === 'tuple' || v.k === 'set') for (const e of v.elems) walk(e);
   };
   for (const v of env.values()) walk(v);
-  return [...out];
+  return [...out.values()];
+}
+
+/** ℚ and ℝ in the window: the whole numbers and the halves between them. */
+function fracWindow(c: Ctx): Value[] | null {
+  const { intMin, intMax } = c.u;
+  if (intMax < intMin) return [];
+  if (2 * (intMax - intMin) + 1 > c.limit) return null;
+  const out: Value[] = [];
+  for (let i = intMin; i <= intMax; i++) {
+    out.push(int(i));
+    if (i < intMax) out.push(numFromJs(i + 0.5));
+  }
+  return out;
+}
+
+/**
+ * Fractions worth trying for ℚ and ℝ beyond the window's halves: the fractions of the
+ * spec and of the current values, their neighbours (± 1), halves and negatives
+ * (∀ x ∈ ℝ . x > 0 ⇒ x ≥ 0.1 must try 0.05).
+ */
+function fracProbes(c: Ctx, env?: Env): Value[] {
+  const out = new Map<string, Value>();
+  const add = (v: NumValue) => {
+    if (v.k === 'rat') out.set(valueKey(v), v);
+  };
+  const spec = (c.u.probes ?? []).filter((n) => !Number.isInteger(n)).map(numOfLiteral);
+  const half = int(2);
+  for (const v of [...spec, ...(env ? numValuesIn(env) : [])]) {
+    try {
+      for (const w of [v, arith('+', v, int(1)), arith('-', v, int(1)), negNum(v), arith('/', v, half)]) add(w);
+    } catch {
+      /* too large: skip */
+    }
+    if (out.size >= 200) break;
+  }
+  for (const n of [0.25, 0.1, 0.01]) for (const x of [n, -n]) add(numFromJs(x));
+  return [...out.values()];
 }
 
 const freshCache = new Map<string, AtomValue>();
@@ -1182,10 +1263,19 @@ function subsets(elems: Value[]): Value[][] {
 
 const q = (s: string) => `‘${s}’`;
 
+/** A whole number (div, mod and .. need one). */
 function asInt(v: Value, at: Term): number {
+  if (v.k === 'rat') throw new EvalError(`${q(printTerm(at))} = ${printValue(v)} is not a whole number`, at.span);
   if (v.k !== 'int') throw new EvalError(`${q(printTerm(at))} is not a number`, at.span);
   return v.v;
 }
+
+function asNum(v: Value, at: Term): NumValue {
+  if (!isNum(v)) throw new EvalError(`${q(printTerm(at))} is not a number`, at.span);
+  return v;
+}
+
+const NUMBER_SET_KIND = { 'ℕ': 'nat', 'ℕ₁': 'nat1', 'ℤ': 'int', 'ℚ': 'rat', 'ℝ': 'real' } as const;
 
 function asSetLike(v: Value, at: Term): SetLike {
   if (!isSetLike(v)) throw new EvalError(`${q(printTerm(at))} is not a set`, at.span);

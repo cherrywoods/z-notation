@@ -1,4 +1,9 @@
-// Z types (Spivey style, without generics): given sets, ℤ, power sets and products.
+// Z types (Spivey style, without generics): given sets, numbers, power sets and products.
+//
+// Numbers have one type, as in ISO Z (where ℕ ⊆ ℤ ⊆ ℚ ⊆ ℝ ⊆ 𝔸): `x : ℝ` and `n : ℕ` can
+// be compared and added. The type remembers the widest number set it came from
+// (`num`) only to print it: ℤ, or ℚ / ℝ in specs that use them. Equality and
+// unification ignore it.
 // Predicates get the pseudo-type `bool`. Unification variables stand for unknown
 // element types (∅, `{}`); `error` silently unifies with everything so that one
 // mistake does not cause a cascade of follow-up messages.
@@ -6,14 +11,23 @@
 
 export type ZType =
   | { k: 'given'; name: string }
-  | { k: 'int' }
+  | { k: 'int'; num?: NumSet }
   | { k: 'bool' }
   | { k: 'power'; elem: ZType }
   | { k: 'product'; elems: ZType[] }
   | { k: 'var'; id: number }
   | { k: 'error' };
 
+/** The number sets a number type can be printed as (absent: ℤ). */
+export type NumSet = 'ℚ' | 'ℝ';
 export const INT: ZType = { k: 'int' };
+export const RAT: ZType = { k: 'int', num: 'ℚ' };
+export const REAL: ZType = { k: 'int', num: 'ℝ' };
+/** The number type to print for a result computed from numbers of types `a` and `b`. */
+export function widerNum(a: ZType, b: ZType): ZType {
+  const rank = (t: ZType) => (t.k !== 'int' || !t.num ? 0 : t.num === 'ℚ' ? 1 : 2);
+  return rank(b) > rank(a) ? b : a.k === 'int' ? a : INT;
+}
 export const BOOL: ZType = { k: 'bool' };
 export const ERROR: ZType = { k: 'error' };
 export const given = (name: string): ZType => ({ k: 'given', name });
@@ -77,7 +91,7 @@ function tstr(t: ZType, min: number, rel: boolean): string {
     case 'given':
       return t.name;
     case 'int':
-      return 'ℤ';
+      return t.num ?? 'ℤ';
     case 'bool':
       return 'predicate';
     case 'var':

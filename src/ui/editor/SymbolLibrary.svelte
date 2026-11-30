@@ -33,7 +33,7 @@
     { id: 'logic', items: ['and', 'or', 'not', 'implies', 'forall', 'exists'] },
   ];
   const MORE: { id: string; items: string[] }[] = [
-    { id: 'numbers', items: ['nat', 'nat1', 'int', 'real'] },
+    { id: 'numbers', items: ['nat', 'nat1', 'int', 'rat', 'real'] },
     { id: 'compare', items: ['neq', 'leq', 'geq', 'subset'] },
     { id: 'other', items: ['apply', 'cross', 'iff'] },
   ];

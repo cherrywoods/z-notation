@@ -253,7 +253,7 @@ function predChecker(ctx: Ctx, section: SectionRef, role: SchemaRole, view: Stat
 
 /**
  * Checker for declared sets (above the line). Only types may be used there:
- * given sets, ℕ, ℤ and constructions like ℙ / ⇸ from them.
+ * given sets, ℕ, ℤ, ℚ, ℝ and constructions like ℙ / ⇸ from them.
  */
 function declChecker(ctx: Ctx, section: SectionRef, role: SchemaRole, vars: () => Map<string, VarInfo>, decl: VarDecl): TypeChecker {
   return new TypeChecker({
@@ -325,7 +325,7 @@ function unknownNameMessage(t: NameTerm, scope: Scope, ctx: Ctx, role: SchemaRol
 
 /**
  * Names that are not declared but mean something students know from elsewhere:
- * functions outside the tutorial, or ASCII spellings of ℕ / ℤ / ℙ.
+ * functions outside the tutorial, or ASCII spellings of ℕ / ℤ / ℚ / ℝ / ℙ.
  */
 const OUT_OF_SCOPE_NAMES: Record<string, string> = {
   seq: 'Sequences (‘seq’, ‘⟨ ⟩’) are not part of this tutorial.',
@@ -338,7 +338,10 @@ const OUT_OF_SCOPE_NAMES: Record<string, string> = {
   NN1: 'Unknown name ‘NN1’ — did you mean ℕ₁ (type NN1 and a space)?',
   Z: 'Unknown name ‘Z’ — did you mean ℤ (type ZZ)?',
   ZZ: 'Unknown name ‘ZZ’ — did you mean ℤ (type ZZ and a space)?',
-  R: 'Unknown name ‘R’ — real numbers are not part of this tutorial; use ℤ (type ZZ).',
+  Q: 'Unknown name ‘Q’ — did you mean ℚ (type QQ)?',
+  QQ: 'Unknown name ‘QQ’ — did you mean ℚ (type QQ and a space)?',
+  R: 'Unknown name ‘R’ — did you mean ℝ (type RR)?',
+  RR: 'Unknown name ‘RR’ — did you mean ℝ (type RR and a space)?',
   PP: 'Unknown name ‘PP’ — did you mean ℙ (type PP and a space)?',
 };
 
@@ -347,7 +350,8 @@ const NUMBER_SET_LOOKALIKES: Record<string, string> = {
   N: 'Did you mean ℕ (type NN)? ‘N’ is declared here as a new given set.',
   N1: 'Did you mean ℕ₁ (type NN1)? ‘N1’ is declared here as a new given set.',
   Z: 'Did you mean ℤ (type ZZ)? ‘Z’ is declared here as a new given set.',
-  R: 'Real numbers are not part of this tutorial — did you mean ℤ (type ZZ)? ‘R’ is declared here as a new given set.',
+  Q: 'Did you mean ℚ (type QQ)? ‘Q’ is declared here as a new given set.',
+  R: 'Did you mean ℝ (type RR)? ‘R’ is declared here as a new given set.',
 };
 
 /** Closest candidate by edit distance (small typos only), or null. */

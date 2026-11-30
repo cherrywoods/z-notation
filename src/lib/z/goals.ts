@@ -51,16 +51,16 @@
 
 import type { Derivation, SchemaDoc, SpecDoc } from '../spec/model';
 import { proveGoal } from './infer';
-import type { Term } from './ast';
+import { numberSubset, type Term } from './ast';
 import { enumerateSet, evalPred, evalTerm, memberOfDeclared, type Env, type Universe } from './eval';
 import { exampleInit, exampleOperation, exampleState, universeFor } from './generate';
 import { deterministically } from './gen/clock';
 import { analyseSpec, type Analysis, type SchemaInfo, type VarInfo } from './index';
 import { parseTerm } from './parser';
-import { freeVars, nameTerm, printTerm, rename, substitute } from './print';
+import { freeVars, mentionsFractions, nameTerm, printTerm, rename, substitute } from './print';
 import type { ExampleBinding, ShownVar } from './results';
 import { power, product, relationParts, typeEquals, type ZType } from './types';
-import { int, isPair, isSetLike, mkSet, pair, printValue, valueKey, type Value } from './values';
+import { int, isNum, isPair, isSetLike, mkSet, negNum, pair, printValue, valueKey, type Value } from './values';
 
 // ── public types ───────────────────────────────────────────────────────────────
 
@@ -657,9 +657,11 @@ function admitVerdicts1(reference: SpecDoc, ref: Analysis, an: Analysis, sm: Map
 function admitsByForm(stu: VarInfo, ref: VarInfo, m: Match, givenMap: Map<string, string>): boolean {
   const sd = stu.declared;
   const rd = rename(ref.declared, givenMap);
-  // the whole type: a given set, ℤ, ℙ X, a relation X ↔ Y (over whole types)
+  // the whole type: a given set, ℝ, ℙ X, a relation X ↔ Y (over whole types); ℤ as long
+  // as the reference has no fractions
+  const fractions = mentionsFractions(rd);
   const whole = (t: Term): boolean =>
-    (t.kind === 'name' && !t.name.endsWith('′')) || (t.kind === 'builtinSet' && t.set === 'ℤ') || (t.kind === 'unop' && t.op === 'ℙ' && whole(t.arg)) || (t.kind === 'binop' && t.op === '↔' && whole(t.left) && whole(t.right)) || (t.kind === 'cross' && t.elems.every(whole));
+    (t.kind === 'name' && !t.name.endsWith('′')) || (t.kind === 'builtinSet' && (t.set === 'ℝ' || (t.set === 'ℤ' && !fractions))) || (t.kind === 'unop' && t.op === 'ℙ' && whole(t.arg)) || (t.kind === 'binop' && t.op === '↔' && whole(t.left) && whole(t.right)) || (t.kind === 'cross' && t.elems.every(whole));
   if (whole(sd) && !(sd.kind === 'name' && stu.type.k === 'power')) return true;
   if (m.kind === 'id') return printTerm(sd) === printTerm(rd) || implies(rd, sd);
   // grouped into a function to sets: always a function (over the whole left set if total)
@@ -839,14 +841,20 @@ function* smaller(v: Value): Generator<[Value, Value | null]> {
   if (v.k === 'set') {
     for (const e of v.elems) yield [mkSet(v.elems.filter((x) => x !== e)), e];
     for (const e of v.elems) {
-      if (!isPair(e) || e.elems[1].k !== 'int' || e.elems[1].v === 0) continue;
-      for (const n of nearerZero(e.elems[1].v)) yield [mkSet(v.elems.map((x) => (x === e ? pair(e.elems[0], int(n)) : x))), null];
+      if (!isPair(e)) continue;
+      for (const n of nearerZero(e.elems[1])) yield [mkSet(v.elems.map((x) => (x === e ? pair(e.elems[0], n) : x))), null];
     }
   }
-  if (v.k === 'int' && v.v !== 0) for (const n of nearerZero(v.v)) yield [int(n), null];
+  for (const n of nearerZero(v)) yield [n, null];
 }
 
-const nearerZero = (n: number): number[] => [...new Set([0, Math.trunc(n / 2), n - Math.sign(n)])].filter((m) => Math.abs(m) < Math.abs(n));
+/** Numbers nearer to 0 than `v` (a fraction: 0 and its whole part); none for other values. */
+function nearerZero(v: Value): Value[] {
+  if (v.k === 'rat') return [...new Set([0, Math.trunc(v.n / v.d)])].map(int);
+  if (v.k !== 'int' || v.v === 0) return [];
+  const n = v.v;
+  return [...new Set([0, Math.trunc(n / 2), n - Math.sign(n)])].filter((m) => Math.abs(m) < Math.abs(n)).map(int);
+}
 
 /** The schema's predicates and declarations hold for the values in `env`. */
 function validWithDecls(schema: SchemaInfo, env: Map<string, Value>, u: Universe): boolean {
@@ -1344,7 +1352,7 @@ function memberDecl(ref: VarInfo): Term {
 
 /** -n */
 function negateInt(v: Value): Value {
-  return v.k === 'int' ? int(-v.v) : v;
+  return isNum(v) ? negNum(v) : v;
 }
 
 /** {x ↦ n, …} → {x ↦ -n, …} */
@@ -1363,15 +1371,18 @@ function declCheck(ref: VarInfo): Term | null {
 /** Does a declaration `a` (student) guarantee the declaration `b` (reference) of a function? */
 function implies(a: Term, b: Term): boolean {
   if (printTerm(a) === printTerm(b)) return true;
+  if (a.kind === 'builtinSet' && b.kind === 'builtinSet') return numberSubset(a.set, b.set);
   if (a.kind !== 'binop' || b.kind !== 'binop') return false;
+  // numbers into a narrower number set (X ⇸ ℝ does not guarantee X ⇸ ℤ)
+  if (a.right.kind === 'builtinSet' && b.right.kind === 'builtinSet' && !numberSubset(a.right.set, b.right.set)) return false;
   // any function is a partial function; a total one only on the same set
   if (b.op === '⇸') return a.op === '⇸' || a.op === '→';
   return a.op === '→' && printTerm(a.left) === printTerm(b.left);
 }
 
-/** A type that has a name as a set (a given set or ℤ), as text. */
+/** A type that has a name as a set (a given set or a number set), as text. */
 function simpleType(t: ZType): string | null {
-  return t.k === 'given' ? t.name : t.k === 'int' ? 'ℤ' : null;
+  return t.k === 'given' ? t.name : t.k === 'int' ? (t.num ?? 'ℤ') : null;
 }
 
 const term = (text: string): Term | null => parseTerm(text).term;

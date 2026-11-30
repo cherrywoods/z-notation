@@ -13,11 +13,11 @@ import type { Term } from './ast';
 import { evalPred, memberOfDeclared, type Universe } from './eval';
 import type { Analysis, PredInfo, SchemaInfo, VarInfo } from './index';
 import { parseTerm } from './parser';
-import { children, freeVars, nameTerm, printTerm } from './print';
+import { children, freeVars, mentionsFractions, nameTerm, printTerm } from './print';
 import { frameConflictMessage, framesIn } from './frame';
 import type { ExampleBinding, OpExample, PredCheck, ShownVar, StateExample, TypesExample } from './results';
 import type { ZType } from './types';
-import { EMPTY, atom, int, mkSet, printValue, tuple, valueEquals, type Value } from './values';
+import { EMPTY, arith, atom, int, mkSet, negNum, numOfLiteral, printValue, tuple, valueEquals, type NumValue, type Value } from './values';
 import { compileDom, completeEnum, emptyValue, intScaleFor, isEmptyDom, type Dom } from './gen/dom';
 import { truth } from './gen/dist';
 import { makeRng, type Rng } from './gen/rng';
@@ -81,6 +81,8 @@ interface Prepared {
   budget: number;
   /** Numbers written in the predicates (extra candidates for numeric variables). */
   consts: number[];
+  /** The spec has numbers that need not be whole (ℚ, ℝ, `/`, 2.5): ℤ is not all numbers. */
+  fractions: boolean;
 }
 
 interface RawFixed {
@@ -211,9 +213,7 @@ function termToValue(t: Term, type: ZType, spec: SpecDoc, atoms: { set: string; 
       return atom(type.name, t.name, ord);
     }
     case 'int':
-      if (t.kind === 'num') return int(t.value);
-      if (t.kind === 'unop' && t.op === 'neg' && t.arg.kind === 'num') return int(-t.arg.value);
-      return null;
+      return numberLiteral(t);
     case 'power': {
       if (t.kind === 'emptyset') return EMPTY;
       if (t.kind !== 'setDisplay') return null;
@@ -254,7 +254,32 @@ function prepare(spec: SpecDoc, an: Analysis, seed: number, search?: SearchOptio
       /* ignore unusable fixed data */
     }
   }
-  return { u, fixed, givens: new Set(an.givenSets), deadline: start + budgetMs, budget: budgetMs, consts: specConstants(an) };
+  return { u, fixed, givens: new Set(an.givenSets), deadline: start + budgetMs, budget: budgetMs, consts: specConstants(an), fractions: usesFractions(an) };
+}
+
+/** A number written as a literal: `3`, `-3`, `2.5`, `1/3`, `-1/3`; else null. */
+function numberLiteral(t: Term): NumValue | null {
+  if (t.kind === 'num') return numOfLiteral(t.value);
+  if (t.kind === 'unop' && t.op === 'neg') {
+    const v = t.arg.kind === 'num' ? numberLiteral(t.arg) : null;
+    return v && negNum(v);
+  }
+  if (t.kind === 'binop' && t.op === '/') {
+    const a = numberLiteral(t.left);
+    const b = numberLiteral(t.right);
+    if (!a || !b || (b.k === 'int' && b.v === 0)) return null;
+    try {
+      return arith('/', a, b);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** Does the spec use numbers that need not be whole (ℚ, ℝ, `/`, decimal literals)? */
+function usesFractions(an: Analysis): boolean {
+  return an.schemas.some((sc) => sc.vars.some((v) => mentionsFractions(v.declared)) || sc.preds.some((p) => mentionsFractions(p.term)));
 }
 
 // ── shared helpers ─────────────────────────────────────────────────────────────
@@ -1071,7 +1096,8 @@ function maximalSet(t: Term, prep: Prepared): boolean {
     case 'name':
       return prep.givens.has(t.name);
     case 'builtinSet':
-      return t.set === 'ℤ';
+      // (every number value is rational; ℤ has all of them only in specs without fractions)
+      return t.set === 'ℝ' || t.set === 'ℚ' || (t.set === 'ℤ' && !prep.fractions);
     case 'unop':
       return t.op === 'ℙ' && maximalSet(t.arg, prep);
     case 'binop':

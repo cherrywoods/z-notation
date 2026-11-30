@@ -588,7 +588,7 @@ describe('given sets', () => {
     expect(fmt(a)).toEqual([
       'types:given scope/warning 15-16: Did you mean ℕ (type NN)? ‘N’ is declared here as a new given set.',
       'types:given scope/warning 18-19: Did you mean ℤ (type ZZ)? ‘Z’ is declared here as a new given set.',
-      'types:given scope/warning 21-22: Real numbers are not part of this tutorial — did you mean ℤ (type ZZ)? ‘R’ is declared here as a new given set.',
+      'types:given scope/warning 21-22: Did you mean ℝ (type RR)? ‘R’ is declared here as a new given set.',
     ]);
     expect(a.ok).toBe(true); // warnings only
   });

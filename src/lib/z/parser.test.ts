@@ -191,9 +191,9 @@ describe('the tutorial notation: ∀ x ∈ S . P', () => {
   });
 
   it('does not misread a period between digits or names', () => {
-    expect(errorOf('x = 2.5')).toBe('Only whole numbers are part of this tutorial.');
-    expect(errorOf('x = 1.')).toBe('Only whole numbers are part of this tutorial.');
-    expect(errorOf('x = .5')).toBe('Only whole numbers are part of this tutorial.');
+    expect(tree('x = 2.5')).toBe('(= x 2.5)');
+    expect(errorOf('x = 1.')).toBe('Write decimal numbers with a point and digits on both sides, like ‘1.0’');
+    expect(errorOf('x = .5')).toBe('Write decimal numbers with a point and digits on both sides, like ‘0.5’');
     expect(errorOf('a.b = c')).toBe('Unexpected ‘.’ — it is used in ∀ x ∈ S . P and in { x ∈ S | P . e }');
     expect(errorOf('∀ x ∈ S')).toBe('Expected ‘.’ and a predicate, e.g. ‘∀ x ∈ S . P’');
     expect(errorOf('∀ x ∈ S . ')).toBe('Expected something after ‘.’');
@@ -425,14 +425,23 @@ describe('numbers', () => {
     expect(toks('0.25 + 3')).toEqual(['number:0.25', 'sym:+', 'number:3']);
     expect(toks('1..5')).toEqual(['number:1', 'sym:..', 'number:5']);
     expect(toks('2.Feb')).toEqual(['number:2', 'sym:.', 'ident:Feb']); // only matters in example values
-    expect(toks('ℝx')).toEqual(['error:ℝ', 'ident:x']); // ℝ never becomes part of a name
+    expect(toks('ℝx')).toEqual(['sym:ℝ', 'ident:x']); // ℝ never becomes part of a name
+    expect(toks('ℚx')).toEqual(['sym:ℚ', 'ident:x']);
+    expect(toks('a/b ÷ c')).toEqual(['ident:a', 'sym:/', 'ident:b', 'sym:/', 'ident:c']);
+    expect(toks('a /\\ b /= c')).toEqual(['ident:a', 'sym:∧', 'ident:b', 'sym:≠', 'ident:c']); // (ASCII shortcuts win)
   });
 
-  it('accepts only whole numbers', () => {
-    for (const src of ['x = 0.25', 'x = .5', 'x = 1.', 'x = 1,5', 'x = -1.5']) expect(errorOf(src), src).toBe('Only whole numbers are part of this tutorial.');
+  it('accepts decimals, ℚ, ℝ and division', () => {
+    for (const src of ['x = 0.25', 'x = -1.5', 'x = 36.50']) expect(parseTerm(src).term, src).not.toBeNull();
+    expect(tree('x = -1.5')).toBe('(= x -1.5)');
+    expect(tree('t ∈ ℝ')).toBe('(∈ t ℝ)');
+    expect(tree('q ∈ ℚ')).toBe('(∈ q ℚ)');
+    expect(tree('x = y / 2 * z')).toBe('(= x (* (/ y 2) z))'); // like * and div: left-associative
+    expect(tree('x = a + b / 2')).toBe('(= x (+ a (/ b 2)))');
+    for (const src of ['x = .5', 'x = 1.', 'x = 1,5']) expect(errorOf(src), src).toMatch(/^Write decimal numbers with a point/);
+    expect(errorOf('x = 1,5')).toBe('Write decimal numbers with a point and digits on both sides, like ‘1.5’');
     expect(tree('{1,5} = {1, 5}')).toBe('(= {1 5} {1 5})'); // inside braces a comma separates elements
-    expect(errorOf('t ∈ ℝ')).toBe('‘ℝ’ (real numbers) is not part of this tutorial — use ℤ (whole numbers)');
-    expect(errorOf('x = y / 2')).toBe('Division ‘/’ is not part of this tutorial — use ‘div’ (division of whole numbers)');
+    expect(errorOf('x = / 2')).toBe('Expected something between ‘=’ and ‘/’');
   });
 
   it('rejects literals that cannot be represented exactly', () => {
@@ -442,6 +451,8 @@ describe('numbers', () => {
       expect(errorOf(src), src).toBe('Numbers this large are not supported here.');
     }
     expect(parseTerm('n = 99999999999999999999').diagnostics[0]).toMatchObject({ from: 4, to: 24 });
+    expect(tree('x = 0.123456789')).toBe('(= x 0.123456789)');
+    expect(errorOf('x = 0.12345678901234567891')).toBe('Numbers with this many digits are not supported here.');
   });
 });
 
@@ -544,7 +555,8 @@ describe('parseGiven', () => {
     expect(parseGiven('[ℕ]')).toMatchObject({ decl: null, names: [] });
     expect(parseGiven('[ℕ]').diagnostics.map((d) => d.message)).toEqual(['‘ℕ’ is built in — no need to declare it']);
     expect(parseGiven('[ℝ]')).toMatchObject({ decl: null, names: [] });
-    expect(parseGiven('[ℝ]').diagnostics.map((d) => d.message)).toEqual(['‘ℝ’ (real numbers) is not part of this tutorial — use ℤ (whole numbers)']);
+    expect(parseGiven('[ℝ]').diagnostics.map((d) => d.message)).toEqual(['‘ℝ’ is built in — no need to declare it']);
+    expect(parseGiven('[ℚ]').diagnostics.map((d) => d.message)).toEqual(['‘ℚ’ is built in — no need to declare it']);
   });
 
   it('accepts an empty text', () => {

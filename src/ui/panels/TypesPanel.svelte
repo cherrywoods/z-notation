@@ -36,7 +36,13 @@
     doc.infinite = infinite ? [...rest, name] : rest;
   }
 
-  const BUILTIN = [{ text: 'ℕ = {0, 1, 2, …}' }, { text: 'ℕ₁ = {1, 2, 3, …}' }, { text: 'ℤ = {…, -1, 0, 1, …}' }];
+  const BUILTIN = [
+    { text: 'ℕ = {0, 1, 2, …}' },
+    { text: 'ℕ₁ = {1, 2, 3, …}' },
+    { text: 'ℤ = {…, -1, 0, 1, …}' },
+    { text: 'ℚ = {…, -1/2, 0, 1/3, …}' },
+    { text: 'ℝ = {…, -0.5, 0, 0.1, …}' },
+  ];
 </script>
 
 <section class="panel" aria-label="Types">

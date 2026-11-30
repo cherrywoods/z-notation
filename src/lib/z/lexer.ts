@@ -30,8 +30,7 @@ export interface Token {
 }
 
 /** Characters that look like letters but are Z symbols. */
-// (ℝ is not part of the tutorial, but must not become part of a name either.)
-const NOT_IDENT = new Set(['ℙ', 'ℕ', 'ℤ', 'ℝ', 'Δ', 'Ξ']);
+const NOT_IDENT = new Set(['ℙ', 'ℕ', 'ℤ', 'ℚ', 'ℝ', 'Δ', 'Ξ']);
 const IDENT_START = /^[\p{L}_]$/u;
 const IDENT_CONT = /^[\p{L}\p{N}_]$/u;
 /** Mathematical Alphanumeric Symbols (𝒜, 𝔽, 𝐱, …): symbols, not letters of a name. */
@@ -79,7 +78,7 @@ const WORDS = new Map<string, string>([
 ]);
 
 /** Punctuation and operator symbols without an entry in SYMBOLS. */
-const PLAIN_SYMBOLS = new Set(['(', ')', '[', ']', '{', '}', ',', ';', '|', '+', '-', '*', '..']);
+const PLAIN_SYMBOLS = new Set(['(', ')', '[', ']', '{', '}', ',', ';', '|', '+', '-', '*', '/', '..']);
 
 /** Unicode look-alikes normalised to a canonical form. */
 const ALIASES = new Map<string, string>([
@@ -87,6 +86,8 @@ const ALIASES = new Map<string, string>([
   ['⦁', '.'], // Z NOTATION SPOT
   ['−', '-'], // MINUS SIGN
   ['∗', '*'],
+  ['÷', '/'],
+  ['∕', '/'], // DIVISION SLASH
   ['∖', '∖'],
   // long arrows, e.g. from LaTeX's \implies, \iff and \longmapsto
   ['⟹', '⇒'],

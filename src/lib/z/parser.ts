@@ -13,12 +13,13 @@
 // Precedence, lowest → highest:
 //   ∀ ∃ (body extends as far right as possible) < ⇔ < ⇒ (right) < ∨ < ∧ < ¬
 //   < relations = ≠ ∈ ∉ ⊆ ⊂ < ≤ > ≥ (non-assoc) < ↔ ⇸ → (right) < × (n-ary) < ↦
-//   < .. < + - ∪ ∖ < * div mod ∩ < prefix dom ran ℙ # - < application < atoms
+//   < .. < + - ∪ ∖ < * / div mod ∩ < prefix dom ran ℙ # - < application < atoms
 //
 // ⊕, ◁ and ⩤ are deliberately out of scope (friendly error, like ⦇ ⦈ or ⤔).
 
 import type { BinOp, Decl, GivenSetsDecl, RelOp, Span, Term, UnOp, VarDecl } from './ast';
 import { lex, type Token } from './lexer';
+import { compareNum, numFromDecimal, numOfLiteral } from './values';
 
 /** A syntax diagnostic; the caller adds the section it belongs to. */
 export interface ParseDiagnostic {
@@ -47,7 +48,7 @@ class ParseError extends Error {
 const REL_OPS = new Set<string>(['=', '≠', '∈', '∉', '⊆', '⊂', '<', '≤', '>', '≥']);
 const ARROWS = new Set<string>(['↔', '⇸', '→']);
 const ADD_OPS = new Set<string>(['+', '-', '∪', '∖']);
-const MUL_OPS = new Set<string>(['*', 'div', 'mod', '∩']);
+const MUL_OPS = new Set<string>(['*', '/', 'div', 'mod', '∩']);
 const PREFIX_OPS = new Set<string>(['dom', 'ran', 'ℙ', '#', '-']);
 const LOGIC_INFIX = new Set<string>(['∧', '∨', '⇒', '⇔']);
 
@@ -108,7 +109,6 @@ const OUT_OF_SCOPE = new Map<string, string>(Object.entries({
   '≡': 'Write ‘⇔’ for “if and only if” or ‘=’ for equality',
   '≔': 'Z has no assignment — describe the after-state instead, e.g. ‘x′ = x + 1’',
   '&': 'Write ‘∧’ for “and”',
-  '/': 'Division ‘/’ is not part of this tutorial — use ‘div’ (division of whole numbers)',
   '⊕': '‘⊕’ (override) is not part of this tutorial — use ∪ and ∖ instead',
   '⤀': '‘⤀’ (partial surjection) is not part of this tutorial — use ‘⇸’',
   '⇻': '‘⇻’ (finite function) is not part of this tutorial — use ‘⇸’',
@@ -117,7 +117,6 @@ const OUT_OF_SCOPE = new Map<string, string>(Object.entries({
   '⟶': 'Write ‘→’ for a total function',
   '⟷': 'Write ‘↔’ for a relation',
   '⁻': 'Relational inverse (‘⁻¹’, ‘∼’) is not part of this tutorial — swap the pair instead, e.g. (y ↦ x) ∈ R',
-  'ℝ': '‘ℝ’ (real numbers) is not part of this tutorial — use ℤ (whole numbers)',
   '⩤': '‘⩤’ (domain subtraction) is not part of this tutorial — use ∖ or a set comprehension instead',
   '◁': '‘◁’ (domain restriction) is not part of this tutorial — use a set comprehension instead',
   '⇐': 'Write ‘⇒’ with the two sides swapped (‘⇐’ is not part of this tutorial)',
@@ -145,8 +144,9 @@ const isArrow = (cp: string) => {
   return (c >= 0x2190 && c <= 0x21ff) || (c >= 0x27f0 && c <= 0x27ff) || (c >= 0x2900 && c <= 0x297f) || (c >= 0x2b00 && c <= 0x2bff);
 };
 
-const WHOLE_NUMBERS = 'Only whole numbers are part of this tutorial.';
 const TOO_LARGE = 'Numbers this large are not supported here.';
+const TOO_PRECISE = 'Numbers with this many digits are not supported here.';
+const DECIMAL_POINT = (n: string) => `Write decimal numbers with a point and digits on both sides, like ${q(n)}`;
 
 const q = (s: string) => `‘${s}’`;
 
@@ -243,8 +243,14 @@ function prescan(toks: Token[]): void {
     const t = toks[i];
     const prev = toks[i - 1];
     if (t.kind === 'number') {
-      if (t.value.includes('.')) throw new ParseError(t.from, t.to, WHOLE_NUMBERS);
-      if (!Number.isSafeInteger(Number(t.value))) throw new ParseError(t.from, t.to, TOO_LARGE);
+      if (!t.value.includes('.')) {
+        if (!Number.isSafeInteger(Number(t.value))) throw new ParseError(t.from, t.to, TOO_LARGE);
+      } else {
+        // the AST keeps a JS number: it must read back as exactly the number written
+        const exact = numFromDecimal(t.value);
+        if (!exact) throw new ParseError(t.from, t.to, Number.isSafeInteger(Number(t.value.split('.')[0])) ? TOO_PRECISE : TOO_LARGE);
+        if (compareNum(numOfLiteral(Number(t.value)), exact) !== 0) throw new ParseError(t.from, t.to, TOO_PRECISE);
+      }
     }
     if (t.kind === 'error') {
       // ℙ₁ and ∃₁ (the subscript is not part of the symbol)
@@ -665,6 +671,8 @@ class Parser {
       case 'ℕ':
       case 'ℕ₁':
       case 'ℤ':
+      case 'ℚ':
+      case 'ℝ':
         this.next();
         return { kind: 'builtinSet', set: v, span: span(t.from, t.to) };
       case '∅':
@@ -864,7 +872,9 @@ class Parser {
       }
       this.fail(t, `Expected something before ${q(v)}`);
     }
-    if (v === '.' && this.peek(1).kind === 'number' && this.peek(1).from === t.to) this.fail(t, WHOLE_NUMBERS); // `x = .5`
+    if (v === '.' && this.peek(1).kind === 'number' && this.peek(1).from === t.to) {
+      throw new ParseError(t.from, this.peek(1).to, DECIMAL_POINT(`0.${this.peek(1).value}`)); // `x = .5`
+    }
     if (v === ')' || v === '}' || v === ']' || v === ',' || v === '|' || v === '.' || v === ';') {
       if (prev) this.fail(prev, `Expected something after ${q(prev.value)}`);
       this.fail(t, `Unexpected ${q(v)}`);
@@ -886,7 +896,7 @@ class Parser {
     }
     if (v === '[') this.fail(t, 'Square brackets are only for given sets like [NAME, DATE] — use ( ) here');
     if (v === ':') this.fail(t, 'Declarations like ‘x : T’ go above the line (after ∀ / ∃ write ‘x ∈ S’)');
-    if (v === 'div' || v === 'mod') this.fail(t, `Expected something before ${q(v)}`);
+    if (v === 'div' || v === 'mod' || v === '/') this.fail(t, `Expected something before ${q(v)}`);
     this.fail(t, `Unexpected ${q(v)}`);
   }
 
@@ -895,7 +905,7 @@ class Parser {
     const t = this.peek();
     if (t.kind === 'eof') return;
     const v = opv(t);
-    if (t.kind === 'ident' || t.kind === 'number' || v === '(' || v === '{' || v === '∅' || v === 'ℕ' || v === 'ℤ' || v === 'ℕ₁') {
+    if (t.kind === 'ident' || t.kind === 'number' || v === '(' || v === '{' || v === '∅' || v === 'ℕ' || v === 'ℤ' || v === 'ℕ₁' || v === 'ℚ' || v === 'ℝ') {
       this.fail(t, `Missing operator before ${q(t.value)}`);
     }
     if (v === ')' || v === '}' || v === ']') this.fail(t, `Unexpected ${q(v)} — there is no matching opening bracket`);
@@ -904,7 +914,7 @@ class Parser {
       const prev = this.prevTok();
       const next = this.peek(1);
       if (prev?.kind === 'number' && prev.to === t.from && next.kind === 'number' && next.from === t.to) {
-        throw new ParseError(prev.from, next.to, WHOLE_NUMBERS);
+        throw new ParseError(prev.from, next.to, DECIMAL_POINT(`${prev.value}.${next.value}`));
       }
       if (mode === 'pred') this.fail(t, 'Unexpected ‘,’ — put each predicate on its own line (or join them with ‘∧’)');
       this.fail(t, 'Unexpected ‘,’');
@@ -914,7 +924,9 @@ class Parser {
     }
     if (v === '.') {
       const prev = this.prevTok();
-      if (prev?.kind === 'number' && prev.to === t.from) this.fail(t, WHOLE_NUMBERS); // `x = 1.`
+      if (prev?.kind === 'number' && prev.to === t.from) {
+        throw new ParseError(prev.from, t.to, DECIMAL_POINT(`${prev.value}.0`)); // `x = 1.`
+      }
       this.fail(t, 'Unexpected ‘.’ — it is used in ∀ x ∈ S . P and in { x ∈ S | P . e }');
     }
     if (v === '|') this.fail(t, 'Unexpected ‘|’ — it is used in { x ∈ S | … } and after ∀ x ∈ S');
@@ -1009,7 +1021,7 @@ export function parseGiven(text: string): GivenParse {
         if (count === 0 && errors === 0) err(u.from, u.to, 'Write at least one name inside [ ]');
         else if (expectName && count > 0) err(u.from, u.to, 'Expected a name after ‘,’');
         break;
-      } else if (uv === 'ℕ' || uv === 'ℤ' || uv === 'ℕ₁') {
+      } else if (uv === 'ℕ' || uv === 'ℤ' || uv === 'ℕ₁' || uv === 'ℚ' || uv === 'ℝ') {
         err(u.from, u.to, `${q(uv)} is built in — no need to declare it`);
         expectName = false;
       } else if (u.kind === 'error') {

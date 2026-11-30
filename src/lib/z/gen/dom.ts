@@ -4,7 +4,7 @@
 
 import type { Term } from '../ast';
 import { evalTerm, type Universe } from '../eval';
-import { EMPTY, int, isPair, mkSet, pair, tuple, valueEquals, valueKey, type SetValue, type Value } from '../values';
+import { EMPTY, arith, compareNum, int, isNum, isPair, mkSet, numFromJs, numToJs, pair, tuple, valueEquals, valueKey, type NumValue, type SetValue, type Value } from '../values';
 import { spend } from './clock';
 import type { Rng } from './rng';
 
@@ -14,8 +14,11 @@ export type IntScale = 'small' | 'money';
 export type Dom =
   /** `open`: the carrier of a given set that is infinite in principle (other atoms exist). */
   | { k: 'finite'; elems: readonly Value[]; open?: string }
-  /** Whole numbers in [lo, hi]: sampled from `cands`, moved by ±step. */
-  | { k: 'int'; lo: number; hi: number; cands: readonly number[]; step: number }
+  /**
+   * Numbers in [lo, hi]: sampled from `cands`, moved by ±step. Whole numbers only,
+   * unless `frac` (ℚ, ℝ): then `cands` has fractions too (as JS numbers, see numValue).
+   */
+  | { k: 'int'; lo: number; hi: number; cands: readonly number[]; step: number; frac?: true }
   | { k: 'set'; base: Dom }
   | { k: 'rel'; fn: 'rel' | 'pfun' | 'tfun'; from: Dom; to: Dom }
   | { k: 'tuple'; parts: Dom[] };
@@ -61,6 +64,7 @@ export function compileDom(t: Term, u: Universe, scale: IntScale, consts: readon
       return null;
     }
     case 'builtinSet':
+      if (t.set === 'ℚ' || t.set === 'ℝ') return intDom(-Infinity, Infinity, scale, consts, true);
       return intDom(t.set === 'ℕ' ? 0 : t.set === 'ℕ₁' ? 1 : -Infinity, Infinity, scale, consts);
     case 'unop':
       if (t.op === 'ℙ') {
@@ -106,19 +110,34 @@ export function compileDom(t: Term, u: Universe, scale: IntScale, consts: readon
  * Add the numbers written in the spec, c and c ± step (inside [lo, hi]), so that
  * bounds like `x > 1000` can be met (by 1001).
  */
-function withConsts(cands: number[], consts: readonly number[], step: number, lo: number, hi: number): number[] {
+function withConsts(cands: number[], consts: readonly number[], step: number, lo: number, hi: number, frac: boolean): number[] {
   const out = new Set(cands);
-  for (const c of consts.slice(0, 12)) {
-    for (const n of [c - step, c, c + step, c - 1, c + 1]) if (n >= lo && n <= hi) out.add(n);
+  // (fractions of the spec only for ℚ and ℝ; computed ones are rounded like numValue does)
+  const usable = consts.filter((c) => frac || Number.isInteger(c)).slice(0, 12);
+  const add = (n: number) => {
+    const r = frac ? Number(n.toPrecision(12)) : n;
+    if (r >= lo && r <= hi) out.add(r);
+  };
+  for (const c of usable) for (const n of [c - step, c, c + step, c - 1, c + 1]) add(n);
+  if (frac) {
+    // between the bounds of the spec: 0 < rate < 0.1 needs 0.05, 36.5 < t < 37 needs 36.75
+    for (const c of usable) add(c / 2);
+    const sorted = [...new Set([0, ...usable])].sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i++) add((sorted[i - 1] + sorted[i]) / 2);
   }
   return [...out].sort((a, b) => a - b);
 }
 
-function intDom(lo: number, hi: number, scale: IntScale, consts: readonly number[] = []): Dom {
+/** A candidate of a number domain as a value (exact; fractions only in ℚ and ℝ). */
+export function numValue(d: Extract<Dom, { k: 'int' }>, n: number): NumValue {
+  return d.frac ? numFromJs(n) : int(n);
+}
+
+function intDom(lo: number, hi: number, scale: IntScale, consts: readonly number[] = [], frac = false): Dom {
   const base =
     scale === 'money'
-      ? [-100, -50, -20, 0, 10, 20, 50, 100, 150, 200, 250, 300, 500]
-      : [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+      ? [-100, -50, -20, 0, 10, 20, 50, 100, 150, 200, 250, 300, 500, ...(frac ? [-12.5, 0.5, 12.5, 99.5, 120.75] : [])]
+      : [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, ...(frac ? [-0.5, 0.25, 0.5, 1.5, 2.5] : [])];
   let cands: number[];
   if (Number.isFinite(lo) && Number.isFinite(hi) && hi - lo <= 20) {
     cands = [];
@@ -137,7 +156,9 @@ function intDom(lo: number, hi: number, scale: IntScale, consts: readonly number
     }
   }
   const step = scale === 'money' ? 10 : 1;
-  return { k: 'int', lo, hi, cands: withConsts(cands, consts, step, lo, hi), step };
+  const dom: Dom = { k: 'int', lo, hi, cands: withConsts(cands, consts, step, lo, hi, frac), step };
+  if (frac) dom.frac = true;
+  return dom;
 }
 
 export const isSetDom = (d: Dom): d is SetDom => d.k === 'set' || d.k === 'rel';
@@ -207,7 +228,7 @@ export function enumDom(d: Dom, limit = 400): Value[] | null {
     case 'finite':
       return d.elems.length <= limit ? [...d.elems] : null;
     case 'int':
-      return d.cands.map(int);
+      return d.cands.map((n) => numValue(d, n));
     case 'tuple': {
       let acc: Value[][] = [[]];
       for (const p of d.parts) {
@@ -231,7 +252,7 @@ export function completeEnum(d: Dom, limit = 400): Value[] | null {
     case 'finite':
       return d.elems.length <= limit && isScalarDom(d) && !d.open ? [...d.elems] : null;
     case 'int':
-      return Number.isFinite(d.lo) && Number.isFinite(d.hi) && d.cands.length === d.hi - d.lo + 1 ? d.cands.map(int) : null;
+      return !d.frac && Number.isFinite(d.lo) && Number.isFinite(d.hi) && d.cands.length === d.hi - d.lo + 1 ? d.cands.map(int) : null;
     case 'tuple':
       return d.parts.every((p) => completeEnum(p, limit)) ? enumDom(d, limit) : null;
     default:
@@ -242,18 +263,30 @@ export function completeEnum(d: Dom, limit = 400): Value[] | null {
 /** Candidates for a scalar root: the domain's candidates plus numbers next to `cur` (x! > 20 with x! = 21: try 22). */
 export function candidatesNear(d: Dom, cur: Value | undefined): Value[] {
   const base = enumDom(d) ?? [];
-  if (d.k !== 'int' || !cur || cur.k !== 'int') return base;
-  const seen = new Set(d.cands);
+  if (d.k !== 'int' || !cur || !isNum(cur) || (!d.frac && cur.k !== 'int')) return base;
+  const seen = new Set(base.map(valueKey));
   const extra: Value[] = [];
-  for (const delta of [1, -1, 2, -2, d.step, -d.step, 2 * d.step, -2 * d.step, 10 * d.step]) {
-    const n = cur.v + delta;
-    if (n >= d.lo && n <= d.hi && !seen.has(n)) {
-      seen.add(n);
-      extra.push(int(n));
+  const deltas = [1, -1, 2, -2, d.step, -d.step, 2 * d.step, -2 * d.step, 10 * d.step, ...(d.frac ? [0.5, -0.5, 0.1, -0.1] : [])];
+  for (const delta of deltas) {
+    const v = stepNum(cur, delta);
+    if (v && inRange(d, v) && !seen.has(valueKey(v))) {
+      seen.add(valueKey(v));
+      extra.push(v);
     }
   }
   return [...extra, ...base];
 }
+
+/** cur + delta exactly, or null if it is too large. */
+function stepNum(cur: NumValue, delta: number): NumValue | null {
+  try {
+    return arith('+', cur, numFromJs(delta));
+  } catch {
+    return null;
+  }
+}
+
+const inRange = (d: Extract<Dom, { k: 'int' }>, v: NumValue) => numToJs(v) >= d.lo && numToJs(v) <= d.hi;
 
 // ── sampling ───────────────────────────────────────────────────────────────────
 
@@ -268,7 +301,7 @@ export function sampleDom(d: Dom, rng: Rng, depth = 0): Value {
     case 'finite':
       return rng.pick(d.elems);
     case 'int':
-      return int(rng.pick(d.cands));
+      return numValue(d, rng.pick(d.cands));
     case 'tuple':
       return tuple(d.parts.map((p) => sampleDom(p, rng, depth)));
     default:
@@ -434,15 +467,14 @@ export function mutateDom(d: Dom, v: Value, rng: Rng, spec: SetSpec | null, dept
       return rng.pick(others);
     }
     case 'int': {
-      const cur = v.k === 'int' ? v.v : 0;
+      const cur: NumValue = isNum(v) && (d.frac || v.k === 'int') ? v : int(0);
       if (rng.chance(0.5)) {
-        const others = d.cands.filter((c) => c !== cur);
-        if (others.length) return int(rng.pick(others));
+        const others = d.cands.map((c) => numValue(d, c)).filter((c) => compareNum(c, cur) !== 0);
+        if (others.length) return rng.pick(others);
       }
-      let next = cur + (rng.chance(0.5) ? d.step : -d.step);
-      if (next < d.lo || next > d.hi) next = cur - (next - cur);
-      if (next < d.lo || next > d.hi) next = rng.pick(d.cands);
-      return int(next);
+      const delta = rng.chance(0.5) ? d.step : -d.step;
+      for (const next of [stepNum(cur, delta), stepNum(cur, -delta)]) if (next && inRange(d, next)) return next;
+      return numValue(d, rng.pick(d.cands));
     }
     case 'tuple': {
       if (v.k !== 'tuple' || v.elems.length !== d.parts.length) return sampleDom(d, rng, depth);

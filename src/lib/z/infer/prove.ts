@@ -10,8 +10,8 @@
 // law of set theory, so a found derivation is always correct.
 
 import type { Derivation } from '../../spec/model';
-import type { Term } from '../ast';
-import { freeVars, printTerm } from '../print';
+import { numberSubset, type Term } from '../ast';
+import { freeVars, mentionsFractions, printTerm } from '../print';
 import { rewriteOnce, type LawEnv } from './rewrite';
 import { isEmptySet, key, mk, pairParts, replaceSub, view } from './terms';
 
@@ -132,9 +132,21 @@ export class Prover {
     return { text: printTerm(mk.rel('∈', x, X)), reason: byDecl ? `declaration of ${printTerm(x)}` : 'by its type', src: 'decl' };
   }
 
-  /** Is T a whole given set (or ℤ), so that every well-typed element belongs to it? */
-  private isCarrier(T: Term): boolean {
-    return (T.kind === 'name' && this.env.givenSets.has(T.name)) || (T.kind === 'builtinSet' && T.set === 'ℤ');
+  /**
+   * Is T a whole given set (or ℝ), so that every well-typed element (of `x`) belongs to
+   * it? ℤ counts too while no number can be a fraction: nothing in scope is declared
+   * with ℚ or ℝ, and `x` has no `/` or decimal number.
+   */
+  private isCarrier(T: Term, x: Term): boolean {
+    if (T.kind === 'name') return this.env.givenSets.has(T.name);
+    if (T.kind !== 'builtinSet') return false;
+    if (T.set === 'ℝ') return true;
+    return T.set === 'ℤ' && !mentionsFractions(x) && !this.fractionsInScope();
+  }
+
+  private fractionsMemo: boolean | undefined;
+  private fractionsInScope(): boolean {
+    return (this.fractionsMemo ??= [...this.env.decls.values()].some(mentionsFractions));
   }
 
   /** One step with a rewrite law (dom (R ∪ S) = …), shown as a premise. */
@@ -170,10 +182,12 @@ export class Prover {
 
     for (const a of this.mems) if (a.ka === kx && a.kb === kT) return [a.p];
     if (T.kind === 'setDisplay' && T.elems.some((e) => key(e) === kx)) return [];
-    if (this.isCarrier(T)) return [this.typing(x, T)]; // true by typing
+    if (this.isCarrier(T, x)) return [this.typing(x, T)]; // true by typing
     if (x.kind === 'name') {
       const dt = this.decl(x.name);
       if (dt && key(dt) === kT) return [declPremise(x.name, dt)];
+      // n : ℕ gives n ∈ ℤ (ℕ₁ ⊆ ℕ ⊆ ℤ ⊆ ℚ ⊆ ℝ)
+      if (dt?.kind === 'builtinSet' && T.kind === 'builtinSet' && numberSubset(dt.set, T.set)) return [declPremise(x.name, dt)];
     }
 
     if (T.kind === 'binop') {
@@ -298,7 +312,7 @@ export class Prover {
     for (const e of this.eqs) if ((e.ka === kA && e.kb === kB) || (e.ka === kB && e.kb === kA)) return [e.p];
     const dp = this.declSub(A, kB);
     if (dp) return [dp];
-    if (this.isCarrier(B)) return [{ text: `${printTerm(A)} ⊆ ${printTerm(B)}`, reason: 'by its type', src: 'decl' }];
+    if (this.isCarrier(B, A)) return [{ text: `${printTerm(A)} ⊆ ${printTerm(B)}`, reason: 'by its type', src: 'decl' }];
 
     if (A.kind === 'binop') {
       if (A.op === '∪') {
