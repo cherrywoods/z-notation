@@ -32,60 +32,119 @@
   "fixedValues": { "protects": "{S1 ↦ B2, S2 ↦ B3, S3 ↦ B4, S4 ↦ B3, S5 ↦ B2, S6 ↦ B1}" },
   "goals": {
     "types": [
-      { "text": "A type for trains", "check": { "given": "TRAIN" } },
-      { "text": "A type for blocks of track", "check": { "given": "BLOCK" } },
-      { "text": "A type for signals", "check": { "given": "SIGNAL" } }
+      {
+        "text": "A type for trains",
+        "check": { "given": "TRAIN" },
+        "hint": "Trains need a given set of their own. Click +TRAIN, or type a name between the brackets."
+      },
+      {
+        "text": "A type for blocks of track",
+        "check": { "given": "BLOCK" },
+        "hint": "Blocks need a given set of their own. Click +BLOCK, or type a name between the brackets."
+      },
+      {
+        "text": "A type for signals",
+        "check": { "given": "SIGNAL" },
+        "hint": "Signals need a given set of their own. Click +SIGNAL, or type a name between the brackets."
+      }
     ],
     "state": [
-      { "text": "Which block each train is in", "check": { "var": "at" } },
+      {
+        "text": "Which block each train is in",
+        "check": { "var": "at" },
+        "hint": "A train on the line is in one block, and not every train is on the line. That's a partial function from trains to blocks (`⇸`)."
+      },
       {
         "text": "Which block each signal leads into, and which signals are green",
-        "check": { "var": ["protects", "green"] }
+        "check": { "var": ["protects", "green"] },
+        "hint": "Each signal protects one block, so that's a function from signals to blocks. The green signals are a set of signals (`ℙ`)."
       },
       {
         "text": "A train is in at most one block",
-        "check": { "holds": "∀ t ∈ dom at; b₁, b₂ ∈ ran at . (t ↦ b₁) ∈ at ∧ (t ↦ b₂) ∈ at ⇒ b₁ = b₂" }
+        "check": { "holds": "∀ t ∈ dom at; b₁, b₂ ∈ ran at . (t ↦ b₁) ∈ at ∧ (t ↦ b₂) ∈ at ⇒ b₁ = b₂" },
+        "hint": "That's what a function says. Declare the train positions with `⇸` instead of `↔`."
       },
       {
         "text": "Never two trains in the same block",
-        "check": { "holds": "∀ t₁, t₂ ∈ dom at; b ∈ ran at . (t₁ ↦ b) ∈ at ∧ (t₂ ↦ b) ∈ at ⇒ t₁ = t₂" }
+        "check": { "holds": "∀ t₁, t₂ ∈ dom at; b ∈ ran at . (t₁ ↦ b) ∈ at ∧ (t₂ ↦ b) ∈ at ⇒ t₁ = t₂" },
+        "hint": "Use `∀` to take any two trains on the line. If they are in the same block, they are the same train."
       },
       {
         "text": "Each signal leads into exactly one block",
         "check": {
           "holds": "dom protects = SIGNAL ∧ (∀ s ∈ SIGNAL; b₁, b₂ ∈ ran protects . (s ↦ b₁) ∈ protects ∧ (s ↦ b₂) ∈ protects ⇒ b₁ = b₂)"
-        }
+        },
+        "hint": "Every signal protects exactly one block. That's a total function (`→`), not a partial one (`⇸`)."
       },
       {
         "text": "Green only into a free block, never two greens into one block",
         "check": {
           "holds": "(∀ s ∈ green; b ∈ ran protects . (s ↦ b) ∈ protects ⇒ b ∉ ran at) ∧ (∀ s₁, s₂ ∈ green; b ∈ ran protects . (s₁ ↦ b) ∈ protects ∧ (s₂ ↦ b) ∈ protects ⇒ s₁ = s₂)"
-        }
+        },
+        "hint": "The block of every green signal has no train in it (`ran`), and two green signals that protect the same block are the same signal."
       }
     ],
     "init": [
-      { "text": "No trains on the line at the start", "check": { "holds": "at = ∅" } },
-      { "text": "All signals start red", "check": { "holds": "green = ∅" } }
+      {
+        "text": "No trains on the line at the start",
+        "check": { "holds": "at = ∅" },
+        "hint": "No train is on the line yet, so the train positions are empty (`∅`)."
+      },
+      {
+        "text": "All signals start red",
+        "check": { "holds": "green = ∅" },
+        "hint": "Red means not green, so the set of green signals starts empty."
+      }
     ],
     "ops": {
       "LocateTrain": [
-        { "text": "Take a train as input and output a block", "check": { "var": ["t?", "b!"] } },
-        { "text": "Only for trains on the line", "check": { "holds": "t? ∈ dom at" } },
-        { "text": "Output the block the train is in", "check": { "holds": "(t? ↦ b!) ∈ at" } },
-        { "text": "Don't change anything", "check": { "holds": "at′ = at ∧ protects′ = protects ∧ green′ = green" } }
+        {
+          "text": "Take a train as input and output a block",
+          "check": { "var": ["t?", "b!"] },
+          "hint": "Inputs end in `?`, outputs in `!`. The train goes in, its block comes out."
+        },
+        {
+          "text": "Only for trains on the line",
+          "check": { "holds": "t? ∈ dom at" },
+          "hint": "A precondition: the input train is on the line, so it has a position (`dom`)."
+        },
+        {
+          "text": "Output the block the train is in",
+          "check": { "holds": "(t? ↦ b!) ∈ at" },
+          "hint": "The output is the position function applied to the input train."
+        },
+        {
+          "text": "Don't change anything",
+          "check": { "holds": "at′ = at ∧ protects′ = protects ∧ green′ = green" },
+          "hint": "Looking something up changes nothing, and `Ξ` says exactly that. Import the state with `Ξ` instead of `Δ`."
+        }
       ],
       "ClearSignal": [
-        { "text": "Take a signal as input", "check": { "var": "s?" } },
+        {
+          "text": "Take a signal as input",
+          "check": { "var": "s?" },
+          "hint": "The only input is the signal. Inputs end in `?`."
+        },
         {
           "text": "Only if the block ahead is free",
-          "check": { "holds": "∀ b ∈ ran protects . (s? ↦ b) ∈ protects ⇒ b ∉ ran at" }
+          "check": { "holds": "∀ b ∈ ran protects . (s? ↦ b) ∈ protects ⇒ b ∉ ran at" },
+          "hint": "A precondition: no train is in the block the signal protects (`ran`). Once the signal is green in your after-state, the invariant also takes care of this."
         },
         {
           "text": "Only if no other green signal leads into that block",
-          "check": { "holds": "∀ g ∈ green; b ∈ ran protects . g ≠ s? ∧ (s? ↦ b) ∈ protects ⇒ (g ↦ b) ∉ protects" }
+          "check": { "holds": "∀ g ∈ green; b ∈ ran protects . g ≠ s? ∧ (s? ↦ b) ∈ protects ⇒ (g ↦ b) ∉ protects" },
+          "hint": "A precondition: every other green signal (`∀`) protects a different block."
         },
-        { "text": "Turn the signal green", "check": { "holds": "green′ = green ∪ {s?}" } },
-        { "text": "Leave the trains and the layout unchanged", "check": { "holds": "at′ = at ∧ protects′ = protects" } }
+        {
+          "text": "Turn the signal green",
+          "check": { "holds": "green′ = green ∪ {s?}" },
+          "hint": "Say which signals are green afterwards (`′`) in terms of before: the old ones plus the input signal (`∪`)."
+        },
+        {
+          "text": "Leave the trains and the layout unchanged",
+          "check": { "holds": "at′ = at ∧ protects′ = protects" },
+          "hint": "Import the state with `Δ`. Whatever you don't mention stays as it is, so only write about the green signals."
+        }
       ]
     }
   },

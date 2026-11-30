@@ -6,25 +6,27 @@
     grey ring    — not yet
   The check carries the meaning without colour; the hover card (or a click) explains it:
   the derivation, the examples note, or a counterexample. Open goals always get a card
-  that says the recognition may be wrong (lecturer's wording). A goal that becomes achieved
-  pops once.
+  that says the recognition may be wrong (lecturer's wording); a student who keeps
+  hovering (or keeps the card open) gets the goal's hint below that, and from then on
+  straight away. A goal that becomes achieved pops once.
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { live, type GoalStatus } from '../../lib/spec/live.svelte';
+  import { SvelteSet } from 'svelte/reactivity';
+  import { live, type ShownGoal } from '../../lib/spec/live.svelte';
   import { explainCtxOf, givenNames } from '../../lib/spec/helpers';
   import { HOVER_DELAY } from '../explain/explain.svelte';
   import DerivationView from '../panels/DerivationView.svelte';
   import ValueView from '../panels/ValueView.svelte';
   import ZText from '../z/ZText.svelte';
 
-  let { goals }: { goals: GoalStatus[] } = $props();
+  let { goals }: { goals: ShownGoal[] } = $props();
 
   const given = $derived(live.spec ? givenNames(live.spec.given) : []);
   const ctx = $derived(live.spec ? explainCtxOf(live.spec) : undefined);
 
   type Look = 'stated' | 'inferred' | 'probably' | 'open';
-  const lookOf = (g: GoalStatus): Look =>
+  const lookOf = (g: ShownGoal): Look =>
     !g.achieved ? 'open' : g.evidence?.kind === 'examples' ? 'probably' : g.via === 'inferred' ? 'inferred' : 'stated';
   const LABEL: Record<Look, string> = {
     stated: 'achieved',
@@ -33,7 +35,7 @@
     open: 'not yet',
   };
   /** Whether hovering the goal shows a card (open goals always: the checker can be wrong). */
-  const explained = (g: GoalStatus) => !g.achieved || !!g.evidence || g.via === 'inferred';
+  const explained = (g: ShownGoal) => !g.achieved || !!g.evidence || g.via === 'inferred';
 
   // Remember what was shown, so only a change to "achieved" animates (not the first view).
   const shown = new Map<string, boolean>();
@@ -77,6 +79,19 @@
       window.removeEventListener('keydown', key);
     };
   });
+  // ── hint: an open goal's card shows it once it has been open a little longer ──
+  /** How long the card must stay open before the hint appears (ms). */
+  const HINT_DELAY = 1600;
+  /** Goals whose hint was shown: it appears at once when their card opens again. */
+  const revealed = new SvelteSet<string>();
+  const openText = $derived(open?.text ?? null);
+  $effect(() => {
+    const text = openText;
+    if (text === null || revealed.has(text)) return;
+    const t = setTimeout(() => revealed.add(text), HINT_DELAY);
+    return () => clearTimeout(t);
+  });
+
   // a goal that disappears or changes its status closes its card
   $effect(() => {
     if (open && !items.some((g) => g.text === open!.text && explained(g))) open = null;
@@ -124,11 +139,17 @@
   </span>
 {/snippet}
 
-{#snippet card(g: GoalStatus)}
+{#snippet card(g: ShownGoal)}
   {@const ev = g.evidence}
   {#if !g.achieved}
     {#if ev?.kind === 'counterexample'}
-      <p>Not yet. Your spec allows this case:</p>
+      <p>
+        {g.auto === 'states'
+          ? "Not yet. The requirements allow this state, but your spec doesn't:"
+          : g.auto === 'runs'
+            ? 'Not yet. It should run in this case, but your spec blocks it:'
+            : 'Not yet. Your spec allows this case:'}
+      </p>
       <div class="vars">
         {#each ev.vars as v (v.name)}
           <span class="name"><ZText text={v.name} givenSets={given} {ctx} interactive={false} /></span>
@@ -138,6 +159,12 @@
       </div>
     {/if}
     <p class="caveat">This goal recognition is not perfect :) Your solution might be just fine.</p>
+    {#if g.hint && revealed.has(g.text)}
+      <p class="hint">
+        <span class="hint-label">Hint:</span>
+        {#each g.hint.split('`') as part, i}{#if i % 2}<ZText text={part} givenSets={given} {ctx} interactive={false} />{:else}{part}{/if}{/each}
+      </p>
+    {/if}
   {:else if ev?.kind === 'examples'}
     <p>It held in every example tried, but that doesn't prove it.</p>
   {:else if ev?.kind === 'proof'}
@@ -284,6 +311,25 @@
   }
   .caveat {
     color: var(--ui-fg);
+  }
+  .card p.hint {
+    margin-top: 9px;
+    padding-top: 8px;
+    border-top: 1px solid var(--ui-border);
+    animation: hint-in 0.3s ease-out;
+  }
+  .hint-label {
+    font-weight: 600;
+  }
+  .hint :global(.z-text) {
+    font-size: 1.1em;
+    line-height: 1.3;
+  }
+  @keyframes hint-in {
+    from {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
   }
   .vars {
     display: grid;

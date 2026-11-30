@@ -75,6 +75,8 @@ export interface GoalCheck {
 export interface Goal {
   text: string;
   check: GoalCheck;
+  /** Shown below the caveat when a student keeps hovering the open goal. */
+  hint?: string;
 }
 /** Goals per step: Types, State, Init, and operations by their template name. */
 export interface TemplateGoals {

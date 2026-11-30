@@ -39,54 +39,115 @@
   },
   "goals": {
     "types": [
-      { "text": "A type for blood units", "check": { "given": "UNIT" } },
-      { "text": "A type for patients", "check": { "given": "PATIENT" } },
-      { "text": "A type for blood types", "check": { "given": "BLOODTYPE" } }
+      {
+        "text": "A type for blood units",
+        "check": { "given": "UNIT" },
+        "hint": "Blood units need a given set of their own. Click +UNIT, or type a name between the brackets."
+      },
+      {
+        "text": "A type for patients",
+        "check": { "given": "PATIENT" },
+        "hint": "Patients need a given set of their own. Click +PATIENT, or type a name between the brackets."
+      },
+      {
+        "text": "A type for blood types",
+        "check": { "given": "BLOODTYPE" },
+        "hint": "Blood types need a given set of their own. Click +BLOODTYPE, or type a name between the brackets."
+      }
     ],
     "state": [
-      { "text": "The blood type of each unit and each patient", "check": { "var": ["unitType", "patientType"] } },
-      { "text": "Which blood types are compatible", "check": { "var": "compatible" } },
-      { "text": "Which unit was issued to which patient", "check": { "var": "issued" } },
+      {
+        "text": "The blood type of each unit and each patient",
+        "check": { "var": ["unitType", "patientType"] },
+        "hint": "A unit or a patient has one blood type, and only the registered ones have one. So you need two partial functions to blood types (`⇸`)."
+      },
+      {
+        "text": "Which blood types are compatible",
+        "check": { "var": "compatible" },
+        "hint": "One blood type can be compatible with several others, so this is a relation from blood types to blood types (`↔`)."
+      },
+      {
+        "text": "Which unit was issued to which patient",
+        "check": { "var": "issued" },
+        "hint": "This pairs units with patients. A unit goes to at most one patient, so a partial function (`⇸`) fits."
+      },
       {
         "text": "Each unit goes to at most one patient",
-        "check": { "holds": "∀ u ∈ dom issued; p₁, p₂ ∈ ran issued . (u ↦ p₁) ∈ issued ∧ (u ↦ p₂) ∈ issued ⇒ p₁ = p₂" }
+        "check": { "holds": "∀ u ∈ dom issued; p₁, p₂ ∈ ran issued . (u ↦ p₁) ∈ issued ∧ (u ↦ p₂) ∈ issued ⇒ p₁ = p₂" },
+        "hint": "That's what a function says. Declare the issued units with `⇸` instead of `↔`."
       },
       {
         "text": "Patients only get compatible blood",
-        "check": { "holds": "∀ u ∈ dom issued; p ∈ ran issued . (u ↦ p) ∈ issued ⇒ (unitType(u) ↦ patientType(p)) ∈ compatible" }
+        "check": {
+          "holds": "∀ u ∈ dom issued; p ∈ ran issued . (u ↦ p) ∈ issued ⇒ (unitType(u) ↦ patientType(p)) ∈ compatible"
+        },
+        "hint": "Use `∀` to take every issued unit: its blood type and its patient's blood type must form a pair in the compatibility relation."
       }
     ],
     "init": [
-      { "text": "No units at the start", "check": { "holds": "unitType = ∅" } },
-      { "text": "Nothing issued at the start", "check": { "holds": "issued = ∅" } }
+      {
+        "text": "No units at the start",
+        "check": { "holds": "unitType = ∅" },
+        "hint": "The units in the bank are the ones with a registered blood type. So that function starts empty (`∅`)."
+      },
+      {
+        "text": "Nothing issued at the start",
+        "check": { "holds": "issued = ∅" },
+        "hint": "Say that nothing has been issued (`∅`). If your invariant only lets registered units be issued, this already follows."
+      }
     ],
     "ops": {
       "CompatibleUnits": [
-        { "text": "Take a patient as input and output units", "check": { "var": ["p?", "units!"] } },
-        { "text": "Only for patients whose blood type is known", "check": { "holds": "p? ∈ dom patientType" } },
+        {
+          "text": "Take a patient as input and output units",
+          "check": { "var": ["p?", "units!"] },
+          "hint": "Inputs end in `?`, outputs in `!`. Several units can suit a patient, so the output is a set (`ℙ UNIT`)."
+        },
+        {
+          "text": "Only for patients whose blood type is known",
+          "check": { "holds": "p? ∈ dom patientType" },
+          "hint": "A precondition: the input patient has a blood type (`dom`)."
+        },
         {
           "text": "Output the units in stock that suit the patient",
-          "check": { "holds": "units! = { u ∈ dom unitType | u ∉ dom issued ∧ (unitType(u) ↦ patientType(p?)) ∈ compatible }" }
+          "check": {
+            "holds": "units! = { u ∈ dom unitType | u ∉ dom issued ∧ (unitType(u) ↦ patientType(p?)) ∈ compatible }"
+          },
+          "hint": "Write the output as a set comprehension: the registered units that haven't been issued and whose blood type is compatible with the patient's."
         },
         {
           "text": "Don't change anything",
-          "check": { "holds": "unitType′ = unitType ∧ patientType′ = patientType ∧ compatible′ = compatible ∧ issued′ = issued" }
+          "check": {
+            "holds": "unitType′ = unitType ∧ patientType′ = patientType ∧ compatible′ = compatible ∧ issued′ = issued"
+          },
+          "hint": "Looking something up changes nothing, and `Ξ` says exactly that. Import the state with `Ξ` instead of `Δ`."
         }
       ],
       "IssueUnit": [
-        { "text": "Take a unit and a patient as inputs", "check": { "var": ["u?", "p?"] } },
+        {
+          "text": "Take a unit and a patient as inputs",
+          "check": { "var": ["u?", "p?"] },
+          "hint": "One input for the unit and one for the patient. Inputs end in `?`."
+        },
         {
           "text": "Only units that are registered and not yet issued",
-          "check": { "holds": "u? ∈ dom unitType ∧ u? ∉ dom issued" }
+          "check": { "holds": "u? ∈ dom unitType ∧ u? ∉ dom issued" },
+          "hint": "Two preconditions: the unit has a blood type (`dom`), and it hasn't been issued yet."
         },
         {
           "text": "Only if the blood suits the patient's blood type",
-          "check": { "holds": "p? ∈ dom patientType ∧ (unitType(u?) ↦ patientType(p?)) ∈ compatible" }
+          "check": { "holds": "p? ∈ dom patientType ∧ (unitType(u?) ↦ patientType(p?)) ∈ compatible" },
+          "hint": "Two preconditions: the patient's blood type is known, and the unit's blood type is compatible with it."
         },
-        { "text": "Record that the unit went to the patient", "check": { "holds": "issued′ = issued ∪ {u? ↦ p?}" } },
+        {
+          "text": "Record that the unit went to the patient",
+          "check": { "holds": "issued′ = issued ∪ {u? ↦ p?}" },
+          "hint": "Say what has been issued afterwards (`′`) in terms of before: the old pairs plus the new one (`∪`, `↦`)."
+        },
         {
           "text": "Leave blood types and the table unchanged",
-          "check": { "holds": "unitType′ = unitType ∧ patientType′ = patientType ∧ compatible′ = compatible" }
+          "check": { "holds": "unitType′ = unitType ∧ patientType′ = patientType ∧ compatible′ = compatible" },
+          "hint": "Import the state with `Δ`. Whatever you don't mention stays as it is, so only write about the issued units."
         }
       ]
     }

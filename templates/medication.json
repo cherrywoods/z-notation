@@ -38,47 +38,104 @@
   ],
   "goals": {
     "types": [
-      { "text": "A type for patients", "check": { "given": "PATIENT" } },
-      { "text": "A type for drugs", "check": { "given": "DRUG" } }
+      {
+        "text": "A type for patients",
+        "check": { "given": "PATIENT" },
+        "hint": "Patients need a given set of their own. Click +PATIENT, or type a name between the brackets."
+      },
+      {
+        "text": "A type for drugs",
+        "check": { "given": "DRUG" },
+        "hint": "Drugs need a given set of their own. Click +DRUG, or type a name between the brackets."
+      }
     ],
     "state": [
-      { "text": "Which patients are on the ward", "check": { "var": "patients" } },
-      { "text": "Which drugs each patient is allergic to", "check": { "var": "allergic" } },
-      { "text": "Which drugs each patient is prescribed", "check": { "var": "prescribed" } },
+      {
+        "text": "Which patients are on the ward",
+        "check": { "var": "patients" },
+        "hint": "The patients on the ward are just a set: `ℙ PATIENT`."
+      },
+      {
+        "text": "Which drugs each patient is allergic to",
+        "check": { "var": "allergic" },
+        "hint": "A patient can be allergic to several drugs, so a function won't do. You need a relation between patients and drugs (`↔`)."
+      },
+      {
+        "text": "Which drugs each patient is prescribed",
+        "check": { "var": "prescribed" },
+        "hint": "A patient can be prescribed several drugs, so this is a relation (`↔`), not a function."
+      },
       {
         "text": "Only patients on the ward have allergies or prescriptions",
-        "check": { "holds": "dom allergic ⊆ patients ∧ dom prescribed ⊆ patients" }
+        "check": { "holds": "dom allergic ⊆ patients ∧ dom prescribed ⊆ patients" },
+        "hint": "The patients with allergies are the domain of the allergy relation (`dom`). That set must be a subset of the patients on the ward (`⊆`). The same goes for prescriptions."
       },
-      { "text": "Nobody gets a drug they are allergic to", "check": { "holds": "prescribed ∩ allergic = ∅" } }
+      {
+        "text": "Nobody gets a drug they are allergic to",
+        "check": { "holds": "prescribed ∩ allergic = ∅" },
+        "hint": "Both relations are sets of pairs. No pair of patient and drug may be in both."
+      }
     ],
     "init": [
-      { "text": "The ward starts empty", "check": { "holds": "patients = ∅" } },
-      { "text": "No allergies or prescriptions at the start", "check": { "holds": "allergic = ∅ ∧ prescribed = ∅" } }
+      {
+        "text": "The ward starts empty",
+        "check": { "holds": "patients = ∅" },
+        "hint": "At the start, the set of patients on the ward is empty (`∅`)."
+      },
+      {
+        "text": "No allergies or prescriptions at the start",
+        "check": { "holds": "allergic = ∅ ∧ prescribed = ∅" },
+        "hint": "You can say so directly. Or let the invariant do it: only patients on the ward can have allergies or prescriptions, and the ward is empty."
+      }
     ],
     "ops": {
       "ViewPrescriptions": [
-        { "text": "Take a patient as input and output drugs", "check": { "var": ["p?", "drugs!"] } },
-        { "text": "Only for patients on the ward", "check": { "holds": "p? ∈ patients" } },
+        {
+          "text": "Take a patient as input and output drugs",
+          "check": { "var": ["p?", "drugs!"] },
+          "hint": "Inputs end in `?`, outputs in `!`. A patient can have several drugs, so the output is a set (`ℙ DRUG`)."
+        },
+        {
+          "text": "Only for patients on the ward",
+          "check": { "holds": "p? ∈ patients" },
+          "hint": "A precondition: the input patient is one of the patients on the ward (`∈`)."
+        },
         {
           "text": "Output exactly the patient's prescribed drugs",
-          "check": { "holds": "drugs! = { d ∈ DRUG | (p? ↦ d) ∈ prescribed }" }
+          "check": { "holds": "drugs! = { d ∈ DRUG | (p? ↦ d) ∈ prescribed }" },
+          "hint": "Write the output as a set comprehension `{ d ∈ DRUG | … }`: the drugs that make a prescribed pair with the patient."
         },
         {
           "text": "Don't change anything",
-          "check": { "holds": "patients′ = patients ∧ allergic′ = allergic ∧ prescribed′ = prescribed" }
+          "check": { "holds": "patients′ = patients ∧ allergic′ = allergic ∧ prescribed′ = prescribed" },
+          "hint": "Looking something up changes nothing, and `Ξ` says exactly that. Import the state with `Ξ` instead of `Δ`."
         }
       ],
       "Prescribe": [
-        { "text": "Take a patient and a drug as inputs", "check": { "var": ["p?", "drug?"] } },
-        { "text": "Only for patients on the ward", "check": { "holds": "p? ∈ patients" } },
-        { "text": "Never a drug the patient is allergic to", "check": { "holds": "(p? ↦ drug?) ∉ allergic" } },
+        {
+          "text": "Take a patient and a drug as inputs",
+          "check": { "var": ["p?", "drug?"] },
+          "hint": "One input for the patient and one for the drug. Inputs end in `?`."
+        },
+        {
+          "text": "Only for patients on the ward",
+          "check": { "holds": "p? ∈ patients" },
+          "hint": "A precondition: the input patient is one of the patients on the ward."
+        },
+        {
+          "text": "Never a drug the patient is allergic to",
+          "check": { "holds": "(p? ↦ drug?) ∉ allergic" },
+          "hint": "Once your after-state adds the drug, the invariant already rules this out. You can also say it as a precondition: the pair of patient and drug is not among the allergies (`∉`)."
+        },
         {
           "text": "Add the drug to the patient's prescriptions",
-          "check": { "holds": "prescribed′ = prescribed ∪ {p? ↦ drug?}" }
+          "check": { "holds": "prescribed′ = prescribed ∪ {p? ↦ drug?}" },
+          "hint": "Say what the prescriptions are afterwards (`′`) in terms of before: the old ones plus the new pair (`∪`, `↦`)."
         },
         {
           "text": "Leave patients and allergies unchanged",
-          "check": { "holds": "patients′ = patients ∧ allergic′ = allergic" }
+          "check": { "holds": "patients′ = patients ∧ allergic′ = allergic" },
+          "hint": "Import the state with `Δ`. Whatever you don't mention stays as it is, so only write about the prescriptions."
         }
       ]
     }

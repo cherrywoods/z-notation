@@ -45,50 +45,111 @@
   },
   "goals": {
     "types": [
-      { "text": "A type for users", "check": { "given": "USER" } },
-      { "text": "A type for roles", "check": { "given": "ROLE" } },
-      { "text": "A type for permissions", "check": { "given": "PERMISSION" } }
+      {
+        "text": "A type for users",
+        "check": { "given": "USER" },
+        "hint": "Users need a given set of their own. Click +USER, or type a name between the brackets."
+      },
+      {
+        "text": "A type for roles",
+        "check": { "given": "ROLE" },
+        "hint": "Roles need a given set of their own. Click +ROLE, or type a name between the brackets."
+      },
+      {
+        "text": "A type for permissions",
+        "check": { "given": "PERMISSION" },
+        "hint": "Permissions need a given set of their own. Click +PERMISSION, or type a name between the brackets."
+      }
     ],
     "state": [
-      { "text": "Which users are registered and which roles they hold", "check": { "var": ["users", "holds"] } },
-      { "text": "Which permissions each role grants", "check": { "var": "grants" } },
-      { "text": "Which roles conflict with each other", "check": { "var": "conflicts" } },
-      { "text": "Only registered users hold roles", "check": { "holds": "dom holds ⊆ users" } },
+      {
+        "text": "Which users are registered and which roles they hold",
+        "check": { "var": ["users", "holds"] },
+        "hint": "The registered users are a set (`ℙ`). A user can hold several roles, so who holds what is a relation between users and roles (`↔`)."
+      },
+      {
+        "text": "Which permissions each role grants",
+        "check": { "var": "grants" },
+        "hint": "A role can grant several permissions, so this is a relation from roles to permissions (`↔`)."
+      },
+      {
+        "text": "Which roles conflict with each other",
+        "check": { "var": "conflicts" },
+        "hint": "Conflicts pair roles with roles, so this is a relation from roles to roles (`↔`)."
+      },
+      {
+        "text": "Only registered users hold roles",
+        "check": { "holds": "dom holds ⊆ users" },
+        "hint": "Everyone who holds a role (`dom`) must be registered (`⊆`)."
+      },
       {
         "text": "Nobody holds two conflicting roles",
         "check": {
           "holds": "∀ u ∈ USER; r₁, r₂ ∈ ROLE . r₁ ≠ r₂ ∧ (u ↦ r₁) ∈ holds ∧ (u ↦ r₂) ∈ holds ⇒ (r₁ ↦ r₂) ∉ conflicts"
-        }
+        },
+        "hint": "Use `∀` to take any user and two different roles they hold. Those two roles must not conflict."
       }
     ],
     "init": [
-      { "text": "No users at the start", "check": { "holds": "users = ∅" } },
-      { "text": "Nobody holds a role at the start", "check": { "holds": "holds = ∅" } }
+      {
+        "text": "No users at the start",
+        "check": { "holds": "users = ∅" },
+        "hint": "At the start, the set of registered users is empty (`∅`)."
+      },
+      {
+        "text": "Nobody holds a role at the start",
+        "check": { "holds": "holds = ∅" },
+        "hint": "You can say so directly. Or let the invariant do it: only registered users hold roles, and there are none yet."
+      }
     ],
     "ops": {
       "ListPermissions": [
-        { "text": "Take a user as input and output permissions", "check": { "var": ["user?", "perms!"] } },
-        { "text": "Only for registered users", "check": { "holds": "user? ∈ users" } },
+        {
+          "text": "Take a user as input and output permissions",
+          "check": { "var": ["user?", "perms!"] },
+          "hint": "Inputs end in `?`, outputs in `!`. A user can have several permissions, so the output is a set (`ℙ PERMISSION`)."
+        },
+        {
+          "text": "Only for registered users",
+          "check": { "holds": "user? ∈ users" },
+          "hint": "A precondition: the input user is registered (`∈`)."
+        },
         {
           "text": "Output every permission one of the user's roles grants",
-          "check": { "holds": "perms! = { p ∈ PERMISSION | ∃ r ∈ ROLE . (user? ↦ r) ∈ holds ∧ (r ↦ p) ∈ grants }" }
+          "check": { "holds": "perms! = { p ∈ PERMISSION | ∃ r ∈ ROLE . (user? ↦ r) ∈ holds ∧ (r ↦ p) ∈ grants }" },
+          "hint": "Write the output as a set comprehension over permissions. A permission is in it if there is a role (`∃`) that the user holds and that grants it."
         },
         {
           "text": "Don't change anything",
-          "check": { "holds": "users′ = users ∧ holds′ = holds ∧ grants′ = grants ∧ conflicts′ = conflicts" }
+          "check": { "holds": "users′ = users ∧ holds′ = holds ∧ grants′ = grants ∧ conflicts′ = conflicts" },
+          "hint": "Looking something up changes nothing, and `Ξ` says exactly that. Import the state with `Ξ` instead of `Δ`."
         }
       ],
       "AssignRole": [
-        { "text": "Take a user and a role as inputs", "check": { "var": ["user?", "role?"] } },
-        { "text": "Only for registered users", "check": { "holds": "user? ∈ users" } },
+        {
+          "text": "Take a user and a role as inputs",
+          "check": { "var": ["user?", "role?"] },
+          "hint": "One input for the user and one for the role. Inputs end in `?`."
+        },
+        {
+          "text": "Only for registered users",
+          "check": { "holds": "user? ∈ users" },
+          "hint": "A precondition: the input user is registered. Once the new role is in your after-state, the invariant also takes care of this."
+        },
         {
           "text": "Never a role that conflicts with one the user holds",
-          "check": { "holds": "∀ r ∈ ROLE . (user? ↦ r) ∈ holds ⇒ (r ↦ role?) ∉ conflicts" }
+          "check": { "holds": "∀ r ∈ ROLE . (user? ↦ r) ∈ holds ⇒ (r ↦ role?) ∉ conflicts" },
+          "hint": "A precondition: no role the user already holds (`∀`) conflicts with the new one."
         },
-        { "text": "Give the user the role", "check": { "holds": "holds′ = holds ∪ {user? ↦ role?}" } },
+        {
+          "text": "Give the user the role",
+          "check": { "holds": "holds′ = holds ∪ {user? ↦ role?}" },
+          "hint": "Say who holds which roles afterwards (`′`) in terms of before: the old pairs plus the new one (`∪`, `↦`)."
+        },
         {
           "text": "Leave users, permissions and conflicts unchanged",
-          "check": { "holds": "users′ = users ∧ grants′ = grants ∧ conflicts′ = conflicts" }
+          "check": { "holds": "users′ = users ∧ grants′ = grants ∧ conflicts′ = conflicts" },
+          "hint": "Import the state with `Δ`. Whatever you don't mention stays as it is, so only write about the roles users hold."
         }
       ]
     }

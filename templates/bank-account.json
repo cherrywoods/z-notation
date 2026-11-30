@@ -38,49 +38,110 @@
   ],
   "goals": {
     "types": [
-      { "text": "A type for accounts", "check": { "given": "ACCOUNT" } },
-      { "text": "A type for people", "check": { "given": "PERSON" } }
+      {
+        "text": "A type for accounts",
+        "check": { "given": "ACCOUNT" },
+        "hint": "Accounts need a given set of their own. Click +ACCOUNT, or type a name between the brackets."
+      },
+      {
+        "text": "A type for people",
+        "check": { "given": "PERSON" },
+        "hint": "People need a given set of their own. Click +PERSON, or type a name between the brackets."
+      }
     ],
     "state": [
-      { "text": "Who owns each account", "check": { "var": "owner" } },
-      { "text": "The balance and overdraft limit of each account", "check": { "var": ["balance", "overdraft"] } },
+      {
+        "text": "Who owns each account",
+        "check": { "var": "owner" },
+        "hint": "Each account has one owner, and only open accounts have one. That's a partial function from accounts to people (`⇸`)."
+      },
+      {
+        "text": "The balance and overdraft limit of each account",
+        "check": { "var": ["balance", "overdraft"] },
+        "hint": "Both are functions from accounts to numbers. A balance can be negative (`ℤ`), a limit can't (`ℕ`)."
+      },
       {
         "text": "Each account has only one owner",
-        "check": { "holds": "∀ a ∈ dom owner; p₁, p₂ ∈ ran owner . (a ↦ p₁) ∈ owner ∧ (a ↦ p₂) ∈ owner ⇒ p₁ = p₂" }
+        "check": { "holds": "∀ a ∈ dom owner; p₁, p₂ ∈ ran owner . (a ↦ p₁) ∈ owner ∧ (a ↦ p₂) ∈ owner ⇒ p₁ = p₂" },
+        "hint": "With a relation (`↔`), an account could have two owners. A function (`⇸`) can't do that."
       },
       {
         "text": "Every open account has a balance and a limit",
-        "check": { "holds": "dom balance = dom owner ∧ dom overdraft = dom owner" }
+        "check": { "holds": "dom balance = dom owner ∧ dom overdraft = dom owner" },
+        "hint": "The open accounts are the ones with an owner, `dom` of the owner function. They must be exactly the accounts with a balance, and exactly those with a limit."
       },
       {
         "text": "No account is overdrawn beyond its limit",
-        "check": { "holds": "∀ a ∈ dom balance . balance(a) ≥ -overdraft(a)" }
+        "check": { "holds": "∀ a ∈ dom balance . balance(a) ≥ -overdraft(a)" },
+        "hint": "Use `∀` to talk about every account with a balance: its balance must not go below minus its limit."
       }
     ],
     "init": [
-      { "text": "No open accounts at the start", "check": { "holds": "owner = ∅" } },
-      { "text": "No balances or limits at the start", "check": { "holds": "balance = ∅ ∧ overdraft = ∅" } }
+      {
+        "text": "No open accounts at the start",
+        "check": { "holds": "owner = ∅" },
+        "hint": "No account has an owner yet, so the owner function is empty (`∅`)."
+      },
+      {
+        "text": "No balances or limits at the start",
+        "check": { "holds": "balance = ∅ ∧ overdraft = ∅" },
+        "hint": "You can say so directly. Or let the invariant do it: the accounts with a balance or a limit are exactly the open ones, and there are none yet."
+      }
     ],
     "ops": {
       "QueryBalance": [
-        { "text": "Take a person and an account, output a balance", "check": { "var": ["p?", "a?", "b!"] } },
-        { "text": "Only for open accounts", "check": { "holds": "a? ∈ dom owner" } },
-        { "text": "Only the owner may ask", "check": { "holds": "(a? ↦ p?) ∈ owner" } },
-        { "text": "Output the account's balance", "check": { "holds": "(a? ↦ b!) ∈ balance" } },
+        {
+          "text": "Take a person and an account, output a balance",
+          "check": { "var": ["p?", "a?", "b!"] },
+          "hint": "Inputs end in `?`, outputs in `!`. A balance can be negative, so the output is in `ℤ`."
+        },
+        {
+          "text": "Only for open accounts",
+          "check": { "holds": "a? ∈ dom owner" },
+          "hint": "A precondition: the account must be open, so it's in the domain of the owner function."
+        },
+        {
+          "text": "Only the owner may ask",
+          "check": { "holds": "(a? ↦ p?) ∈ owner" },
+          "hint": "A precondition: the person asking is the owner of the account."
+        },
+        {
+          "text": "Output the account's balance",
+          "check": { "holds": "(a? ↦ b!) ∈ balance" },
+          "hint": "The output is the balance function applied to the input account."
+        },
         {
           "text": "Don't change anything",
-          "check": { "holds": "owner′ = owner ∧ balance′ = balance ∧ overdraft′ = overdraft" }
+          "check": { "holds": "owner′ = owner ∧ balance′ = balance ∧ overdraft′ = overdraft" },
+          "hint": "Looking something up changes nothing, and `Ξ` says exactly that. Import the state with `Ξ` instead of `Δ`."
         }
       ],
       "Withdraw": [
-        { "text": "Take a person, an account and an amount as inputs", "check": { "var": ["p?", "a?", "amount?"] } },
-        { "text": "Only the owner may withdraw", "check": { "holds": "(a? ↦ p?) ∈ owner" } },
-        { "text": "Stay within the overdraft limit", "check": { "holds": "balance(a?) - amount? ≥ -overdraft(a?)" } },
+        {
+          "text": "Take a person, an account and an amount as inputs",
+          "check": { "var": ["p?", "a?", "amount?"] },
+          "hint": "Inputs end in `?`: the person, the account and the amount. For a positive amount, use `ℕ₁`."
+        },
+        {
+          "text": "Only the owner may withdraw",
+          "check": { "holds": "(a? ↦ p?) ∈ owner" },
+          "hint": "A precondition: the account is open and the person is its owner."
+        },
+        {
+          "text": "Stay within the overdraft limit",
+          "check": { "holds": "balance(a?) - amount? ≥ -overdraft(a?)" },
+          "hint": "If your after-state takes the amount off, the invariant already makes sure of this. You can also say it as a precondition: the balance minus the amount is at least minus the limit."
+        },
         {
           "text": "Take the amount off the balance",
-          "check": { "holds": "balance′ = (balance ∖ {a? ↦ balance(a?)}) ∪ {a? ↦ balance(a?) - amount?}" }
+          "check": { "holds": "balance′ = (balance ∖ {a? ↦ balance(a?)}) ∪ {a? ↦ balance(a?) - amount?}" },
+          "hint": "Giving the new balance of this one account isn't enough. All other balances must stay as they are, so take the old pair out of the balances and put the new one in (`∖`, `∪`)."
         },
-        { "text": "Leave owners and limits unchanged", "check": { "holds": "owner′ = owner ∧ overdraft′ = overdraft" } }
+        {
+          "text": "Leave owners and limits unchanged",
+          "check": { "holds": "owner′ = owner ∧ overdraft′ = overdraft" },
+          "hint": "Import the state with `Δ`. Whatever you don't mention stays as it is, so only write about the balances."
+        }
       ]
     }
   },

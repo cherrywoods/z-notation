@@ -719,3 +719,40 @@ describe('no false greens, and stated vs inferred', () => {
     expect(proof('blood-transfusion', 'state', 'Patients only get compatible blood')).toBe('proof');
   });
 });
+
+// The hints (templates/*.json) tell students that some preconditions follow from the
+// invariant once the after-state is written. Those claims must hold.
+describe('what the hints promise', () => {
+  const op = (id: string, opName: string, line: string, goalText: string) => {
+    const t = byId(id);
+    const opId = t.ref.operations.find((o) => o.name === opName)!.id;
+    return goal(run(withoutLine(t.ref, opName, line), t), opId, goalText);
+  };
+  const goal = (r: Record<string, GoalStatus[]>, step: string, text: string) => r[step].find((g) => g.text === text)!;
+
+  it.each([
+    ['medication', 'Prescribe', '(p? ↦ drug?) ∉ allergic', 'Never a drug the patient is allergic to'],
+    ['bank-account', 'Withdraw', 'balance(a?) - amount? ≥ -overdraft(a?)', 'Stay within the overdraft limit'],
+    ['air-traffic-control', 'ClearToLand', 'a? ∈ approaching', 'Only for approaching aircraft'],
+    ['railway-interlocking', 'ClearSignal', 'protects(s?) ∉ ran at', 'Only if the block ahead is free'],
+    ['access-control', 'AssignRole', 'user? ∈ users', 'Only for registered users'],
+  ])('%s %s: the invariant ensures the precondition once the after-state is written', (id, opName, line, text) => {
+    expect(op(id, opName, line, text).achieved).toBe(true);
+  });
+
+  it("bank: the new balance of one account alone doesn't take the amount off", () => {
+    const t = byId('bank-account');
+    const s = structuredClone(t.ref);
+    const w = s.operations.find((o) => o.name === 'Withdraw')!;
+    w.preds = w.preds.replace('balance′ = (balance ∖ {a? ↦ balance(a?)}) ∪ {a? ↦ balance(a?) - amount?}', 'balance′(a?) = balance(a?) - amount?');
+    expect(goal(run(s, t), w.id, 'Take the amount off the balance').achieved).toBe(false);
+  });
+
+  it('marks the automatic goals, so the card can say what their examples mean', () => {
+    const t = byId('medication');
+    const r = run(t.ref, t);
+    expect(r.state.at(-1)).toMatchObject({ text: 'Allows every state the requirements allow', auto: 'states' });
+    expect(r['op-prescribe'].at(-1)).toMatchObject({ text: 'Runs whenever it should', auto: 'runs' });
+    expect(r.state.slice(0, -1).every((g) => g.auto === undefined)).toBe(true);
+  });
+});

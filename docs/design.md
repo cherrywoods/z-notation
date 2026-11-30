@@ -198,12 +198,28 @@ Marks (`src/ui/views/GoalList.svelte`):
 Hovering (after the usual help delay) or clicking shows why: the derivation, the
 examples note, or a small counterexample. Every open goal also says "This goal
 recognition is not perfect :) Your solution might be just fine." (lecturer's wording).
+Below that, once the card has stayed open a little longer (1.6 s), comes the goal's
+**hint**; a hint seen once shows at once when that card opens again. Hints are written
+for a student stuck on exactly this goal at this step, who knows the requirements and the
+lecture slides but nothing about the checker: they name the likely reason it's still open
+(e.g. a query's "Don't change anything": import the state with Ξ), use the domain's words
+rather than the reference's variable names, and nudge rather than give the line. Where a
+hint says the invariant already takes care of something, `goals.test.ts` ("what the hints
+promise") checks it. The automatic goals' hints are in `src/lib/content/goalHints.ts`;
+their counterexamples are introduced as what they are (a state the requirements allow
+but the spec doesn't; a case where the operation should run but is blocked).
 
 Template format (`templates/<id>.json`, top level):
 
 ```jsonc
 "goals": {
-  "types": [{ "text": "A type for patients", "check": { "given": "PATIENT" } }],
+  "types": [
+    {
+      "text": "A type for patients",
+      "check": { "given": "PATIENT" },
+      "hint": "Patients need a given set of their own. Click +PATIENT, or type a name between the brackets."
+    }
+  ],
   "state": [
     { "text": "Which patients are on the ward", "check": { "var": "patients" } },
     { "text": "Nobody gets a drug they are allergic to", "check": { "holds": "prescribed ∩ allergic = ∅" } }
@@ -219,6 +235,7 @@ Template format (`templates/<id>.json`, top level):
 }
 ```
 
+Every goal needs a `hint` (`templates.test.ts` checks it); Z goes between backticks.
 Checks are written with the names of the template's reference spec (its full, hidden
 lines). The checker is `src/lib/z/goals.ts`; it runs in a Web Worker
 (`src/lib/spec/goals.worker.ts`). Semantics:

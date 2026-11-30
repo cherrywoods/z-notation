@@ -10,8 +10,11 @@ import { visibleDiagnostics } from './helpers';
 import { goalsOf, referenceSpecOf, stepGoalsOf } from './topics';
 import type { GoalStatus } from '../z/goals';
 import { GoalRunner } from './goalRunner';
+import { autoGoalHint } from '../content/goalHints';
 
 export type { GoalStatus };
+/** A goal as the goal list shows it: its status, plus the hint for when it's open. */
+export type ShownGoal = GoalStatus & { hint?: string };
 
 const DELAY = 220;
 
@@ -157,7 +160,7 @@ class Live {
   }
 
   /** The goals of a step ('types', 'state', 'init', 'op-…') with their status. */
-  goalsFor(stepId: string): GoalStatus[] {
+  goalsFor(stepId: string): ShownGoal[] {
     const topicId = store.current?.topicId;
     if (!topicId) return [];
     const list = stepGoalsOf(topicId, stepId);
@@ -166,8 +169,11 @@ class Live {
     const done = r && r.topicId === topicId ? r.byStep[stepId] : undefined;
     // full status (via, evidence) for the template's goals; until the first result they
     // show as open. The checker's automatic goals (e.g. "Runs whenever it should") follow.
-    const own = list.map((g, i): GoalStatus => (done?.[i]?.text === g.text ? done[i] : { text: g.text, achieved: false }));
-    return done ? [...own, ...done.slice(list.length)] : own;
+    const own = list.map((g, i): ShownGoal => ({
+      ...(done?.[i]?.text === g.text ? done[i] : { text: g.text, achieved: false }),
+      hint: g.hint,
+    }));
+    return done ? [...own, ...done.slice(list.length).map((g) => ({ ...g, hint: autoGoalHint(g) }))] : own;
   }
 
   diagnosticsFor(schemaId: string, part: SectionPart): ZDiagnostic[] {

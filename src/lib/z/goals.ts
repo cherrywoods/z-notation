@@ -73,6 +73,8 @@ export interface GoalCheck {
 export interface Goal {
   text: string;
   check: GoalCheck;
+  /** Shown to a student who keeps hovering an open goal (not used by the checker). */
+  hint?: string;
 }
 /** Goals per step, as in templates/*.json: operations by their template name. */
 export interface TemplateGoals {
@@ -101,6 +103,13 @@ export interface GoalStatus {
   via?: 'stated' | 'inferred';
   /** For 'holds' goals: the proof, the counterexample, or that it rests on examples. */
   evidence?: GoalEvidence;
+  /**
+   * Automatic goals: 'states' = "Allows every state the requirements allow" (a
+   * counterexample is a state the requirements allow but the spec rules out), 'runs' =
+   * "Runs whenever it should" (a before-state and inputs where the spec blocks the
+   * operation although it should run).
+   */
+  auto?: 'states' | 'runs';
 }
 export interface GoalOptions {
   /** Examples sampled per state / operation step (default 10). */
@@ -227,11 +236,11 @@ function check(spec: SpecDoc, an: Analysis, reference: SpecDoc, goals: TemplateG
   }
   // goals of every template: not stricter than the requirements
   const rs = refSide(reference, ref, an, sm, givenMap);
-  if (goals.state && out.state) out.state = [...out.state, allowsStates(spec, rs, an, sm, stateStep, ctx)];
-  for (const id of missingOps) out[id] = [...out[id], { text: RUNS_WHEN, achieved: false }];
+  if (goals.state && out.state) out.state = [...out.state, { ...allowsStates(spec, rs, an, sm, stateStep, ctx), auto: 'states' }];
+  for (const id of missingOps) out[id] = [...out[id], { text: RUNS_WHEN, achieved: false, auto: 'runs' }];
   for (const step of steps) {
     if (step.kind !== 'op') continue;
-    out[step.key] = [...out[step.key], runsWhen(spec, rs, an, step, sm, oms.get(step.key) ?? new Map(), ctx)];
+    out[step.key] = [...out[step.key], { ...runsWhen(spec, rs, an, step, sm, oms.get(step.key) ?? new Map(), ctx), auto: 'runs' }];
   }
   return out;
 }

@@ -39,58 +39,115 @@
   ],
   "goals": {
     "types": [
-      { "text": "A type for aircraft", "check": { "given": "AIRCRAFT" } },
-      { "text": "A type for runways", "check": { "given": "RUNWAY" } }
+      {
+        "text": "A type for aircraft",
+        "check": { "given": "AIRCRAFT" },
+        "hint": "Aircraft need a given set of their own. Click +AIRCRAFT, or type a name between the brackets."
+      },
+      {
+        "text": "A type for runways",
+        "check": { "given": "RUNWAY" },
+        "hint": "Runways need a given set of their own. Click +RUNWAY, or type a name between the brackets."
+      }
     ],
     "state": [
       {
         "text": "Which aircraft are approaching and which runways are occupied",
-        "check": { "var": ["approaching", "occupied"] }
+        "check": { "var": ["approaching", "occupied"] },
+        "hint": "These are two sets (`ℙ`), one of aircraft and one of runways."
       },
-      { "text": "Which runway each aircraft is cleared to land on", "check": { "var": "cleared" } },
-      { "text": "Only approaching aircraft are cleared", "check": { "holds": "dom cleared ⊆ approaching" } },
+      {
+        "text": "Which runway each aircraft is cleared to land on",
+        "check": { "var": "cleared" },
+        "hint": "Clearances pair aircraft with runways. Each aircraft gets at most one runway, so a partial function (`⇸`) fits."
+      },
+      {
+        "text": "Only approaching aircraft are cleared",
+        "check": { "holds": "dom cleared ⊆ approaching" },
+        "hint": "The cleared aircraft (`dom`) must all be approaching (`⊆`)."
+      },
       {
         "text": "At most one aircraft per runway",
         "check": {
           "holds": "∀ a₁, a₂ ∈ dom cleared; r ∈ ran cleared . (a₁ ↦ r) ∈ cleared ∧ (a₂ ↦ r) ∈ cleared ⇒ a₁ = a₂"
-        }
+        },
+        "hint": "Use `∀` to take any two cleared aircraft. If they are cleared for the same runway, they are the same aircraft."
       },
       {
         "text": "An aircraft is cleared for at most one runway",
         "check": {
           "holds": "∀ a ∈ dom cleared; r₁, r₂ ∈ ran cleared . (a ↦ r₁) ∈ cleared ∧ (a ↦ r₂) ∈ cleared ⇒ r₁ = r₂"
-        }
+        },
+        "hint": "That's what a function says. Declare the clearances with `⇸` instead of `↔`."
       },
-      { "text": "No clearance for an occupied runway", "check": { "holds": "ran cleared ∩ occupied = ∅" } }
+      {
+        "text": "No clearance for an occupied runway",
+        "check": { "holds": "ran cleared ∩ occupied = ∅" },
+        "hint": "The runways with a clearance (`ran`) and the occupied runways have nothing in common."
+      }
     ],
     "init": [
-      { "text": "No aircraft approaching at the start", "check": { "holds": "approaching = ∅" } },
-      { "text": "No clearances at the start", "check": { "holds": "cleared = ∅" } }
+      {
+        "text": "No aircraft approaching at the start",
+        "check": { "holds": "approaching = ∅" },
+        "hint": "At the start, the set of approaching aircraft is empty (`∅`)."
+      },
+      {
+        "text": "No clearances at the start",
+        "check": { "holds": "cleared = ∅" },
+        "hint": "You can say so directly. Or let the invariant do it: only approaching aircraft can be cleared, and there are none yet."
+      }
     ],
     "ops": {
       "FindClearance": [
-        { "text": "Take an aircraft as input and output a runway", "check": { "var": ["a?", "r!"] } },
-        { "text": "Only for aircraft with a clearance", "check": { "holds": "a? ∈ dom cleared" } },
-        { "text": "Output the runway it is cleared for", "check": { "holds": "(a? ↦ r!) ∈ cleared" } },
+        {
+          "text": "Take an aircraft as input and output a runway",
+          "check": { "var": ["a?", "r!"] },
+          "hint": "Inputs end in `?`, outputs in `!`. The aircraft goes in, its runway comes out."
+        },
+        {
+          "text": "Only for aircraft with a clearance",
+          "check": { "holds": "a? ∈ dom cleared" },
+          "hint": "A precondition: the input aircraft is one of the cleared ones (`dom`)."
+        },
+        {
+          "text": "Output the runway it is cleared for",
+          "check": { "holds": "(a? ↦ r!) ∈ cleared" },
+          "hint": "The output is the clearance function applied to the input aircraft."
+        },
         {
           "text": "Don't change anything",
-          "check": { "holds": "approaching′ = approaching ∧ occupied′ = occupied ∧ cleared′ = cleared" }
+          "check": { "holds": "approaching′ = approaching ∧ occupied′ = occupied ∧ cleared′ = cleared" },
+          "hint": "Looking something up changes nothing, and `Ξ` says exactly that. Import the state with `Ξ` instead of `Δ`."
         }
       ],
       "ClearToLand": [
-        { "text": "Take an aircraft and a runway as inputs", "check": { "var": ["a?", "r?"] } },
-        { "text": "Only for approaching aircraft", "check": { "holds": "a? ∈ approaching" } },
+        {
+          "text": "Take an aircraft and a runway as inputs",
+          "check": { "var": ["a?", "r?"] },
+          "hint": "One input for the aircraft and one for the runway. Inputs end in `?`."
+        },
+        {
+          "text": "Only for approaching aircraft",
+          "check": { "holds": "a? ∈ approaching" },
+          "hint": "A precondition: the input aircraft is approaching. Once the new clearance is in your after-state, the invariant also takes care of this."
+        },
         {
           "text": "Only onto a free runway no other aircraft is cleared for",
-          "check": { "holds": "r? ∉ occupied ∧ r? ∉ ran (cleared ∖ {a? ↦ r?})" }
+          "check": { "holds": "r? ∉ occupied ∧ r? ∉ ran (cleared ∖ {a? ↦ r?})" },
+          "hint": "Two preconditions: the runway is not occupied, and no other aircraft is cleared for it (`ran`)."
         },
         {
           "text": "Record the landing clearance",
-          "check": { "holds": "cleared′ = cleared ∪ {a? ↦ r?} ∨ cleared′ = (cleared ∖ {a? ↦ cleared(a?)}) ∪ {a? ↦ r?}" }
+          "check": {
+            "holds": "cleared′ = cleared ∪ {a? ↦ r?} ∨ cleared′ = (cleared ∖ {a? ↦ cleared(a?)}) ∪ {a? ↦ r?}"
+          },
+          "hint": "Say what the clearances are afterwards (`′`) in terms of before: the old ones plus the new pair (`∪`, `↦`)."
         },
         {
           "text": "Leave approaching aircraft and runways unchanged",
-          "check": { "holds": "approaching′ = approaching ∧ occupied′ = occupied" }
+          "check": { "holds": "approaching′ = approaching ∧ occupied′ = occupied" },
+          "hint": "Import the state with `Δ`. Whatever you don't mention stays as it is, so only write about the clearances."
         }
       ]
     }
